@@ -82,9 +82,7 @@ const en = {
     quickFilters: "Quick filters",
     askChipTitle: "Ask Nido: {question}",
     clearFilters: "Clear filters",
-    you: "You:",
-    nido: "Nido:",
-    thinking: "Looking through your services…",
+    askingFor: "Looking for “{question}”…",
     waitAnswer: "Waiting for Nido…",
     noAsksLeft: "No questions left today",
     tryAgain: "Try again",
@@ -132,6 +130,7 @@ const en = {
     seenLast: "Seen last",
     titles: { one: "{n} title", other: "{n} titles" },
     answering: "Answering “{question}”",
+    fromFilters: "Nothing specific for “{question}”. These picks follow your filters.",
     nearMissNotice:
       "Nothing fits every rule in your profile, so these are the closest. Each one says what it misses.",
     emptyNotice: "Nothing passed the filters. Try fewer genres, a longer runtime or another type.",

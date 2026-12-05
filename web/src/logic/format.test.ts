@@ -248,6 +248,18 @@ describe("newestFirst", () => {
     expect(newestFirst(items).map((i) => i.id)).toEqual([3, 4, 1, 2]);
   });
 
+  it("reorders Ask Nido's cards below a top that is already the newest", () => {
+    // Nido named the two newest titles first, so both orders open with the same two cards.
+    const asked = [
+      { id: 1, released_on: "2026-12-03" },
+      { id: 2, released_on: "2026-11-26" },
+      { id: 3, released_on: "2023-09-24" },
+      { id: 4, released_on: "2024-11-14" },
+      { id: 5, released_on: "2026-11-12" },
+    ];
+    expect(newestFirst(asked).map((i) => i.id)).toEqual([1, 2, 5, 4, 3]);
+  });
+
   it("keeps the ranking between titles out on the same day", () => {
     const items = [
       { id: 1, released_on: "2024-01-01" },
