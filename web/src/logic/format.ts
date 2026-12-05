@@ -1,5 +1,5 @@
 import { fmt, formatNumber, plural, t } from "../i18n";
-import type { Access, Ban, MediaType, Offer, Profile } from "./types";
+import type { Access, Ban, MediaType, Offer, Profile, TitleMark } from "./types";
 
 const DAY_MS = 86_400_000;
 
@@ -187,6 +187,31 @@ export function defaultBanUntil(youngest: number, baselineAge: number | null): n
 export function banLabel(ban: Ban, active: boolean): string {
   if (ban.scope === "always") return t.ban.always;
   return fmt(active ? t.ban.until : t.ban.lifted, { age: ban.until_age ?? "" });
+}
+
+export type HiddenReason = "always" | "age" | "disliked" | "lifted";
+
+export interface HiddenGroup {
+  reason: HiddenReason;
+  marks: TitleMark[];
+}
+
+/** The titles Nido leaves out, grouped by why, plus the age bans that already lifted (kept so
+ * the family can review them). A title with a ban sits under the ban; its dislike takes over
+ * once the ban is cleared. Titles hidden until an age go youngest age first. */
+export function hiddenGroups(marks: TitleMark[]): HiddenGroup[] {
+  const reasonOf = (m: TitleMark): HiddenReason | null => {
+    if (m.ban) return !m.ban_active ? "lifted" : m.ban.scope === "always" ? "always" : "age";
+    return m.disliked_adults || m.disliked_child ? "disliked" : null;
+  };
+  const untilAge = (m: TitleMark) => m.ban?.until_age ?? 0;
+  return (["always", "age", "disliked", "lifted"] as const)
+    .map((reason) => {
+      const group = marks.filter((m) => reasonOf(m) === reason);
+      if (reason === "age") group.sort((a, b) => untilAge(a) - untilAge(b));
+      return { reason, marks: group };
+    })
+    .filter((g) => g.marks.length > 0);
 }
 
 export type VerdictLevel = "fit" | "grown-up" | "later" | "settings";

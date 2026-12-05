@@ -369,6 +369,14 @@ const en = {
     title: "Titles Nido won't suggest",
     none:
       "None yet. Press \"Don't suggest…\" on a result to hide it for now or for good. Titles you mark as not liked land here too.",
+    groups: {
+      always: "Hidden at every age",
+      age: "Hidden until a certain age",
+      disliked: "Not liked",
+      lifted: "Back in results",
+    },
+    untilAge: "Until age {age}",
+    wasUntilAge: "Was hidden until age {age}",
     hideAlways: "Hide at every age",
     suggestAgain: "Suggest again",
     clear: "Clear",

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   accessLabel,
   banLabel,
+  hiddenGroups,
   defaultBanUntil,
   categoryLabel,
   familyLine,
@@ -31,7 +32,7 @@ import {
   withKind,
   withLength,
 } from "./format";
-import type { Offer, Profile } from "./types";
+import type { Offer, Profile, TitleMark } from "./types";
 
 const offer = (o: Partial<Offer>): Offer => ({
   region: "SE",
@@ -398,5 +399,53 @@ describe("isNight", () => {
     expect(isNight(at(6))).toBe(false);
     expect(isNight(at(12))).toBe(false);
     expect(isNight(at(18, 59))).toBe(false);
+  });
+});
+
+describe("hiddenGroups", () => {
+  const mark = (key: string, over: Partial<TitleMark>): TitleMark => ({
+    key,
+    title: { media_type: "movie", tmdb_id: 1 },
+    name: key,
+    year: 2020,
+    poster_url: null,
+    seen: false,
+    liked_adults: false,
+    liked_child: false,
+    disliked_adults: false,
+    disliked_child: false,
+    rewatch: false,
+    ban: null,
+    ban_active: false,
+    updated_at: "2026-01-01T00:00:00Z",
+    ...over,
+  });
+  const at = "2026-01-01T00:00:00Z";
+  const until = (age: number) => ({ scope: "age" as const, until_age: age, at });
+
+  it("groups by reason in a fixed order and skips empty groups and other marks", () => {
+    const groups = hiddenGroups([
+      mark("nine", { ban: until(9), ban_active: true }),
+      mark("no", { disliked_child: true }),
+      mark("seen", { seen: true }),
+      mark("six", { ban: until(6), ban_active: true }),
+      mark("ever", { ban: { scope: "always", until_age: null, at }, ban_active: true }),
+    ]);
+    expect(groups.map((g) => [g.reason, g.marks.map((m) => m.key)])).toEqual([
+      ["always", ["ever"]],
+      ["age", ["six", "nine"]],
+      ["disliked", ["no"]],
+    ]);
+  });
+
+  it("keeps a banned title under its ban, and a lifted ban apart", () => {
+    const groups = hiddenGroups([
+      mark("both", { ban: until(7), ban_active: true, disliked_adults: true }),
+      mark("old", { ban: until(4), ban_active: false }),
+    ]);
+    expect(groups.map((g) => [g.reason, g.marks.map((m) => m.key)])).toEqual([
+      ["age", ["both"]],
+      ["lifted", ["old"]],
+    ]);
   });
 });
