@@ -1678,10 +1678,13 @@ a.imdb:hover {
   margin-bottom: 1rem;
 }
 
-.on-repeat .section-title {
+.section-title-icon {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.on-repeat .section-title {
   margin-bottom: 0;
 }
 
