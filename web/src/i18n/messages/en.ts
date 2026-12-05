@@ -218,6 +218,9 @@ const en = {
     modelLine: "{models} · {calls} calls · {prompt} in / {output} out tokens",
     error: "Error",
     note: "Note",
+    copy: "Copy",
+    copied: "Copied",
+    copyFailed: "Could not copy this entry.",
   },
   quota: {
     chat: { one: "{n} Ask Nido question", other: "{n} Ask Nido questions" },

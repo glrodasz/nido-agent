@@ -219,6 +219,9 @@ const pt: Messages = {
     modelLine: "{models} · {calls} chamadas · {prompt} de entrada / {output} de saída",
     error: "Erro",
     note: "Nota",
+    copy: "Copiar",
+    copied: "Copiado",
+    copyFailed: "Não foi possível copiar esta entrada.",
   },
   quota: {
     chat: { one: "{n} pergunta ao Nido", other: "{n} perguntas ao Nido" },

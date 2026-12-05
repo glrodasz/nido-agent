@@ -3541,6 +3541,24 @@ a.imdb:hover {
   margin: 0 0 0.2rem;
 }
 
+.quality-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.quality-copy .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.quality-copy .btn.is-copied {
+  color: var(--ok);
+  border-color: currentColor;
+}
+
 .quality-tools,
 .quality-cards,
 .quality-events {
