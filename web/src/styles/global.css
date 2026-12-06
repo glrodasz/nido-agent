@@ -1793,26 +1793,6 @@ a.imdb:hover {
   font-size: 0.85rem;
 }
 
-.card-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1rem;
-  margin-top: 0.85rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
-}
-
-.card-foot > :last-child {
-  margin-left: auto;
-}
-
-.card-foot .link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
 .chev-up {
   display: inline-flex;
   transform: rotate(180deg);
@@ -2158,6 +2138,10 @@ a.imdb:hover {
 
 .icon {
   flex: none;
+}
+
+.hidden-note-sep {
+  margin: 0 0.4rem;
 }
 
 .hidden-note .icon {
@@ -4057,8 +4041,9 @@ button.related-open:hover:not(:disabled) .related-poster {
   background: none;
 }
 
-/* The tabs along the bottom of a card: Details, Collection, Similar, and "Don't suggest" in
-   the right corner. All closed until pressed; the open one's panel shows under the row. */
+/* The one row a card ends in, under the only line it draws down there: the tabs (Details,
+   Collection, Similar) on the left; on the right "Don't suggest" and what a list adds, such as
+   Hide details. Tabs stay closed until pressed; the open one's panel shows under the row. */
 .card-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -4105,9 +4090,37 @@ button.related-open:hover:not(:disabled) .related-poster {
   cursor: progress;
 }
 
-.card-tabs > .dont-suggest {
+.card-tabs-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 1.25rem;
   margin-left: auto;
   min-height: 2.5rem;
+}
+
+.card-tabs-end .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+}
+
+/* Phones: the tabs keep one line, and the rest goes under them, still on the right. */
+@media (max-width: 560px) {
+  .card-tabs-end {
+    flex-basis: 100%;
+  }
+
+  /* Beside another link, "Don't suggest" keeps its short name so both fit one line. */
+  .card-tabs-end:has(> :nth-child(2)) .dont-short {
+    display: inline;
+  }
+
+  .card-tabs-end:has(> :nth-child(2)) .dont-long {
+    display: none;
+  }
 }
 
 /* Under the tab row, which already draws the line above. */
