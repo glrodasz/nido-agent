@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useId, useRef, useState } from "preact/hooks";
 import { fmt, t } from "../i18n";
 import { api } from "../logic/api";
@@ -15,13 +16,20 @@ interface Props {
   onToggleSave: (result: TitleResult) => Promise<void>;
   youngest: number;
   watchingYoungest: number;
+  // The card's own details (ages, every offer, guidance): the first tab.
+  details: ComponentChildren;
+  // What sits at the right end of the tab row: the card's "Don't suggest" link.
+  end?: ComponentChildren;
 }
+
+type Tab = "details" | RelatedKind;
 
 const keyOf = (i: Pick<RelatedItem, "media_type" | "tmdb_id">) => `${i.media_type}:${i.tmdb_id}`;
 
 /**
- * A card's Collection and Similar buttons. Nothing is asked of the server until one is pressed;
- * then its posters show under the buttons, and a poster opens that title's full card over the
+ * The tabs along the bottom of a card: its details, and its Collection and Similar lists. All
+ * start closed, and pressing the open one closes it. Nothing is asked of the server until
+ * Collection or Similar is pressed; then its posters show under the tabs, and a poster opens that title's full card over the
  * page, or in place of the card already open there. Part of every TitleCard, so it is the same wherever a card shows.
  */
 export default function RelatedTitles({
@@ -31,26 +39,32 @@ export default function RelatedTitles({
   onToggleSave,
   youngest,
   watchingYoungest,
+  details,
+  end,
 }: Props) {
   const family = useContext(FamilyTitlesContext);
   // Inside another card's dialog: a poster swaps that dialog's card.
   const replaceCard = useContext(ReplaceCardContext);
-  const [shown, setShown] = useState<RelatedKind | null>(null);
+  const [shown, setShown] = useState<Tab | null>(null);
   const [lists, setLists] = useState<Partial<Record<RelatedKind, RelatedList>>>({});
   const [loading, setLoading] = useState<RelatedKind | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [card, setCard] = useState<TitleResult | null>(null);
   const panelId = useId();
-  if (!family) return null;
 
-  const kinds: RelatedKind[] = result.collection_id ? ["collection", "similar"] : ["similar"];
+  // Outside the app (no family to judge a list for) the card still shows its own details.
+  const tabs: Tab[] = !family
+    ? ["details"]
+    : result.collection_id
+      ? ["details", "collection", "similar"]
+      : ["details", "similar"];
   const busy = loading !== null || opening !== null;
 
-  async function toggle(kind: RelatedKind) {
+  async function toggle(kind: Tab) {
     setError(null);
     if (shown === kind) return setShown(null);
-    if (!lists[kind]) {
+    if (kind !== "details" && !lists[kind]) {
       setLoading(kind);
       try {
         // Judged for whoever is watching now, like the card's verdict.
@@ -80,7 +94,10 @@ export default function RelatedTitles({
     }
   }
 
-  const list = shown ? lists[shown] : undefined;
+  const list = shown && shown !== "details" ? lists[shown] : undefined;
+  const label = (tab: Tab) => (tab === "details" ? t.card.details : t.related[tab]);
+  const icon = (tab: Tab) =>
+    tab === "details" ? "info" : tab === "collection" ? "layers" : "sparkles";
   const flag = (item: RelatedItem) =>
     item.current
       ? t.related.current
@@ -94,23 +111,24 @@ export default function RelatedTitles({
 
   return (
     <div class="related">
-      <div class="related-buttons">
-        {kinds.map((kind) => (
+      <div class="card-tabs">
+        {tabs.map((tab) => (
           <button
-            key={kind}
+            key={tab}
             type="button"
-            class={shown === kind ? "key key-small key-on" : "key key-small"}
-            aria-expanded={shown === kind}
+            class="card-tab"
+            aria-expanded={shown === tab}
             aria-controls={panelId}
-            aria-busy={loading === kind}
+            aria-busy={loading === tab}
             disabled={busy}
-            onClick={() => toggle(kind)}
+            onClick={() => toggle(tab)}
           >
-            {loading === kind ? <Spinner /> : <Icon name={kind === "collection" ? "layers" : "sparkles"} />}
-            {t.related[kind]}
+            {loading === tab ? <Spinner /> : <Icon name={icon(tab)} />}
+            {label(tab)}
             <span class="sr-only"> — {result.title}</span>
           </button>
         ))}
+        {end}
       </div>
       {error && (
         <p class="wl-error" role="alert">
@@ -118,7 +136,8 @@ export default function RelatedTitles({
         </p>
       )}
       <div id={panelId}>
-        {list && shown && (
+        {shown === "details" && <div class="more">{details}</div>}
+        {list && shown && shown !== "details" && (
           <section class="related-panel" aria-label={t.related[shown]}>
             {list.items.length === 0 || (shown === "collection" && list.items.every((i) => i.current)) ? (
               <p class="muted related-note">
@@ -135,16 +154,16 @@ export default function RelatedTitles({
                 </p>
                 <ol class="related-strip">
                   {list.items.map((item, i) => {
-                    const label = flag(item);
+                    const badge = flag(item);
                     const dim = item.fit !== "ok" && !item.current;
                     const body = (
                       <>
                         <span class="related-poster">
                           <StripPoster item={item} />
                           {shown === "collection" && <span class="related-n">{i + 1}</span>}
-                          {label && (
+                          {badge && (
                             <span class={item.current ? "related-flag related-here" : "related-flag"}>
-                              {label}
+                              {badge}
                             </span>
                           )}
                           {opening === keyOf(item) && (
@@ -184,7 +203,7 @@ export default function RelatedTitles({
           </section>
         )}
       </div>
-      {card && (
+      {card && family && (
         <TitleDialog title={card.title} onClose={() => setCard(null)} onReplace={setCard}>
           <TitleCard
             // A new title starts as a fresh card: nothing left open from the one before.

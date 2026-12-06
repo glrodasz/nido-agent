@@ -230,14 +230,7 @@ export default function TitleCard({
           onToggleSave={onToggleSave}
           youngest={youngest}
           watchingYoungest={watchingYoungest}
-        />
-
-        <div class="card-end">
-        <details class="more">
-          <summary>
-            <Icon name="chevron-down" />
-            {t.card.more}
-          </summary>
+          details={
           <div class="more-body">
           <section class="facts">
             <h4>{t.card.age}</h4>
@@ -322,10 +315,11 @@ export default function TitleCard({
             </p>
           </section>
           </div>
-        </details>
-        {/* The one way to take a title out of Nido's suggestions: a red link in the card's
-            bottom corner, away from the marks. */}
-        {!banned && (
+          }
+          // The one way to take a title out of Nido's suggestions: a red link in the card's
+          // bottom corner, away from the marks.
+          end={
+            banned ? null : (
           <button
             type="button"
             class="link link-danger dont-suggest"
@@ -342,8 +336,9 @@ export default function TitleCard({
               t.marks.dontSuggest
             )}
           </button>
-        )}
-        </div>
+            )
+          }
+        />
         {choosingBan && !banned && (
           <BanChoice
             youngest={youngest}

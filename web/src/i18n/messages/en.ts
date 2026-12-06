@@ -252,7 +252,7 @@ const en = {
     votesM: "{n}M votes",
     votesK: "{n}k votes",
     votes: "{n} votes",
-    more: "Age ratings, all offers and guidance",
+    details: "Details",
     age: "Age",
     officialRatings: "Official ratings: {baseline}",
     noAgeRating: "No official age rating found.",

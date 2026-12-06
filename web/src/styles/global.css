@@ -789,8 +789,7 @@ input:not([type="checkbox"]) {
   color: var(--faint);
 }
 
-.more-filters summary,
-.more summary {
+.more-filters summary {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -800,18 +799,15 @@ input:not([type="checkbox"]) {
   list-style: none;
 }
 
-.more-filters summary::-webkit-details-marker,
-.more summary::-webkit-details-marker {
+.more-filters summary::-webkit-details-marker {
   display: none;
 }
 
-.more-filters summary .icon,
-.more summary .icon {
+.more-filters summary .icon {
   transition: transform 150ms;
 }
 
-.more-filters[open] > summary .icon,
-.more[open] > summary .icon {
+.more-filters[open] > summary .icon {
   transform: rotate(180deg);
 }
 
@@ -1618,14 +1614,7 @@ a.imdb:hover {
   color: var(--muted);
 }
 
-.more summary {
-  color: var(--accent);
-  font-weight: 500;
-}
 
-.more summary:hover {
-  text-decoration: underline;
-}
 
 .more-body {
   display: grid;
@@ -3786,17 +3775,11 @@ a.imdb:hover {
   overflow-wrap: anywhere;
 }
 
-/* A card's Collection and Similar buttons, and the posters they open under them. */
+/* A card's tabs and what they open: its details, or the posters of a list. */
 .related {
   display: grid;
   gap: 0.6rem;
   min-width: 0;
-}
-
-.related-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
 }
 
 .related-panel {
@@ -3995,33 +3978,62 @@ button.related-open:hover:not(:disabled) .related-poster {
   background: none;
 }
 
-/* The card's last row: "Ages, all offers and guides" on the left, "Don't suggest" in the right
-   corner. The details open below both. */
-.card-end {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 0.4rem 1rem;
+/* The tabs along the bottom of a card: Details, Collection, Similar, and "Don't suggest" in
+   the right corner. All closed until pressed; the open one's panel shows under the row. */
+.card-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.25rem;
+  border-top: 1px solid var(--border);
 }
 
-.card-end > .more {
-  grid-column: 1 / -1;
-  grid-row: 1;
+.card-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  /* The line under the open tab sits on the row's edge. */
+  margin-bottom: -1px;
+  padding: 0 0.1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
-.card-end > .dont-suggest {
-  grid-column: 2;
-  grid-row: 1;
-  /* Over the details' empty right side, level with its summary. */
-  z-index: 1;
-  /* As tall as the summary, so both sit on one line. */
-  min-height: 2.25rem;
+.card-tab:hover:not(:disabled) {
+  color: var(--text);
 }
 
-@media (max-width: 560px) {
-  /* The summary needs the whole row on phones; the link sits under it, still on the right. */
-  .card-end > .dont-suggest {
-    grid-row: 2;
-    justify-self: end;
-  }
+.card-tab[aria-expanded="true"] {
+  border-bottom-color: var(--coral);
+  color: var(--text);
+}
+
+.card-tab:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.card-tab[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
+}
+
+.card-tabs > .dont-suggest {
+  margin-left: auto;
+  min-height: 2.5rem;
+}
+
+/* Under the tab row, which already draws the line above. */
+.related .more-body {
+  margin-top: 0;
+  padding-top: 0.25rem;
+  border-top: 0;
 }

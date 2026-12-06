@@ -253,7 +253,7 @@ const pt: Messages = {
     votesM: "{n} mi votos",
     votesK: "{n} mil votos",
     votes: "{n} votos",
-    more: "Classificações, todas as ofertas e guias",
+    details: "Detalhes",
     age: "Idade",
     officialRatings: "Classificações oficiais: {baseline}",
     noAgeRating: "Nenhuma classificação indicativa oficial encontrada.",

@@ -253,7 +253,7 @@ const es: Messages = {
     votesM: "{n} M votos",
     votesK: "{n} mil votos",
     votes: "{n} votos",
-    more: "Edades, todas las ofertas y guías",
+    details: "Detalles",
     age: "Edad",
     officialRatings: "Clasificaciones oficiales: {baseline}",
     noAgeRating: "No se encontró una clasificación oficial de edad.",
