@@ -345,10 +345,22 @@ describe("rangeLabel", () => {
 describe("type and length move together", () => {
   const movie = { kind: "movie" as const, runtime: null };
 
-  it("sets the slider when the type changes", () => {
-    expect(withKind(movie, "short")).toEqual({ kind: "short", runtime: 40 });
-    expect(withKind({ kind: "short" as const, runtime: 10 }, "movie")).toEqual(movie);
-    expect(withKind({ kind: "short" as const, runtime: 30 }, "tv")).toEqual({ kind: "tv", runtime: 30 });
+  it("sets the length range when the type changes", () => {
+    expect(withKind(movie, "short")).toEqual({ kind: "short", runtime: 40, minRuntime: 0 });
+    expect(withKind({ kind: "short" as const, runtime: 10 }, "movie")).toEqual({ ...movie, minRuntime: 40 });
+    expect(withKind({ kind: "short" as const, runtime: 30 }, "tv")).toEqual({
+      kind: "tv",
+      runtime: 30,
+      minRuntime: 0,
+    });
+  });
+
+  it("puts the default max length on the type it belongs to", () => {
+    expect(withKind(movie, "movie", 120)).toEqual({ kind: "movie", runtime: 120, minRuntime: 40 });
+    expect(withKind(movie, "short", 120)).toEqual({ kind: "short", runtime: 40, minRuntime: 0 });
+    expect(withKind(movie, "short", 30)).toEqual({ kind: "short", runtime: 30, minRuntime: 0 });
+    expect(withKind(movie, "movie", 30)).toEqual({ kind: "movie", runtime: null, minRuntime: 40 });
+    expect(withKind(movie, "tv", 30)).toEqual({ kind: "tv", runtime: null, minRuntime: 0 });
   });
 
   it("switches between Movies and Shorts at 40 minutes", () => {
@@ -360,8 +372,8 @@ describe("type and length move together", () => {
 
   it("drops a minimum that the new maximum would reach", () => {
     const ranged = { kind: "movie" as const, runtime: null, minRuntime: 60 };
-    expect(withKind(ranged, "short")).toEqual({ kind: "short", runtime: 40, minRuntime: 0 });
-    expect(withKind({ ...ranged, minRuntime: 30 }, "short")).toEqual({ kind: "short", runtime: 40, minRuntime: 30 });
+    expect(withLength(ranged, 40)).toEqual({ kind: "short", runtime: 40, minRuntime: 0 });
+    expect(withLength({ ...ranged, minRuntime: 30 }, 40)).toEqual({ kind: "short", runtime: 40, minRuntime: 30 });
     expect(withLength(ranged, 120)).toEqual({ kind: "movie", runtime: 120, minRuntime: 60 });
   });
 });

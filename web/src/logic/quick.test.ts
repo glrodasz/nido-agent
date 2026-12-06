@@ -105,7 +105,42 @@ describe("profile defaults", () => {
       runtime: 60,
       minImdb: 7,
     });
-    expect(profileFilters(profile({ max_runtime_min: 30 }))).toMatchObject({ kind: "short", runtime: 30 });
+    expect(profileFilters(profile({ max_runtime_min: 30 }))).toMatchObject({
+      kind: "short",
+      runtime: 30,
+      minRuntime: 0,
+    });
+  });
+
+  it("start Movies at 40 minutes, up to a default max above it", () => {
+    expect(profileFilters(profile())).toMatchObject({ kind: "movie", minRuntime: 40, runtime: null });
+    const twoHours = profileFilters(profile({ max_runtime_min: 120 }));
+    expect(twoHours).toMatchObject({ kind: "movie", minRuntime: 40, runtime: 120 });
+    expect(searchPayload(twoHours)).toMatchObject({
+      media_type: "movie",
+      min_runtime_min: 40,
+      max_runtime_min: 120,
+    });
+  });
+
+  it("go back on when a type chip is switched off", () => {
+    const shortFamily = profile({ max_runtime_min: 30 });
+    const chip = (p: Profile, id: string) => {
+      const c = quickChips(p, [], "movie", true).find((x) => x.id === id)!;
+      if (c.kind !== "filter") throw new Error("not a filter chip");
+      return c;
+    };
+    const base = profileFilters(shortFamily);
+    const series = chip(shortFamily, "series");
+    expect(series.toggle(base)).toMatchObject({ kind: "tv", minRuntime: 0 });
+    expect(isDefault(series.toggle(series.toggle(base)), base)).toBe(true);
+    expect(chip(shortFamily, "shorts").toggle(base)).toMatchObject({ kind: "movie", minRuntime: 40, runtime: null });
+    const movieFamily = profile({ max_runtime_min: 120 });
+    expect(chip(movieFamily, "shorts").toggle(profileFilters(movieFamily))).toMatchObject({
+      kind: "short",
+      minRuntime: 0,
+      runtime: 40,
+    });
   });
 
   it("make chips switch off back to the profile's values", () => {
