@@ -3950,7 +3950,8 @@ button.related-open:hover:not(:disabled) .related-poster {
 
 /* A related title's full card, over a dimmed page. */
 .title-dialog {
-  width: min(94vw, 760px);
+  /* As wide as a card on the page, so the marks keep to one row here too. */
+  width: min(94vw, 900px);
   max-height: 92vh;
   padding: 0;
   border: 1px solid var(--border);
