@@ -103,7 +103,9 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
 
   return (
     <section class="panel hidden-titles">
-      <h2 class="section-title">{t.hidden.title}</h2>
+      <h2 class="section-title section-title-icon">
+        <Icon name="eye-off" /> {t.hidden.title}
+      </h2>
       {groups.length === 0 ? (
         <p class="muted">{t.hidden.none}</p>
       ) : (

@@ -73,7 +73,9 @@ export default function FamilyMembers({ onLeft }: Props) {
   const owner = family?.role === "owner";
   return (
     <section class="panel family-members">
-      <h2 class="section-title">{t.members.title}</h2>
+      <h2 class="section-title section-title-icon">
+        <Icon name="users" /> {t.members.title}
+      </h2>
       <p class="muted">{t.members.intro}</p>
       {!family && !error && (
         <p class="loading loading-inline" role="status">
