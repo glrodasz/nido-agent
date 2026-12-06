@@ -72,6 +72,11 @@ class Settings:
     max_searches_per_day: int = field(
         default_factory=lambda: _env_int("NIDO_MAX_SEARCHES_PER_DAY", 150)
     )
+    # A card's Collection or Similar list: free for the family, bounded so nobody walks TMDB
+    # through Nido's key without end.
+    max_related_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_MAX_RELATED_PER_DAY", 300)
+    )
     # Built web app (web/dist) to serve at "/", for single-origin local runs. Firebase Hosting
     # serves it in production.
     web_dir: str | None = field(default_factory=lambda: os.getenv("NIDO_WEB_DIR"))

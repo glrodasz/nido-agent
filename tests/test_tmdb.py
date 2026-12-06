@@ -390,3 +390,53 @@ async def test_keywords_come_best_match_first():
     assert await client.keywords("christmas") == {"christmas": 207317, "christmas tree": 5570}
     await client.aclose()
     assert route.calls.last.request.url.params["query"] == "christmas"
+
+
+@respx.mock
+async def test_related_ids_fall_back_to_similar_titles_and_skip_adult_ones():
+    respx.get(f"{BASE_URL}/movie/1/recommendations").mock(
+        return_value=httpx.Response(200, json={"results": []})
+    )
+    respx.get(f"{BASE_URL}/movie/1/similar").mock(
+        return_value=httpx.Response(
+            200, json={"results": [{"id": 5}, {"id": 6, "adult": True}, {"id": 7}]}
+        )
+    )
+    client = TmdbClient("token")
+    assert await client.related_ids(MediaType.MOVIE, 1) == {"ids": [5, 7]}
+    await client.aclose()
+
+
+@respx.mock
+async def test_a_collection_lists_its_parts_in_release_order_with_local_names():
+    respx.get(f"{BASE_URL}/collection/9").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": 9,
+                "name": "Sample Collection",
+                "parts": [
+                    {"id": 3, "release_date": ""},
+                    {"id": 2, "release_date": "2021-05-01"},
+                    {"id": 1, "release_date": "2018-05-01"},
+                ],
+                "translations": {
+                    "translations": [_translation("es", "MX", title="Colección de ejemplo")]
+                },
+            },
+        )
+    )
+    client = TmdbClient("token")
+    assert await client.collection(9) == {
+        "name": "Sample Collection",
+        "names": {"es": "Colección de ejemplo"},
+        "ids": [1, 2, 3],
+    }
+    await client.aclose()
+
+
+def test_a_movie_knows_its_collection():
+    in_one = {**MOVIE, "belongs_to_collection": {"id": 9, "name": "Sample Collection"}}
+    assert parse_title(MediaType.MOVIE, in_one).collection_id == 9
+    alone = {**MOVIE, "belongs_to_collection": None}
+    assert parse_title(MediaType.MOVIE, alone).collection_id is None

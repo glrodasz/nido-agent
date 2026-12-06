@@ -250,6 +250,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "es": "Tu familia ya usó las {limit} búsquedas de hoy. Vuelven mañana.",
         "pt": "A sua família já usou as {limit} buscas de hoje. Elas voltam amanhã.",
     },
+    "over_limit_related": {
+        "en": "That is a lot of collections and similar titles for one day. They come back "
+        "tomorrow.",
+        "es": "Son muchas colecciones y similares para un solo día. Vuelven mañana.",
+        "pt": "São muitas coleções e similares para um dia só. Elas voltam amanhã.",
+    },
     "busy": {
         "en": "The assistant is busy right now. Try again in a minute, or use the filters.",
         "es": "El asistente está ocupado en este momento. Intenta de nuevo en un minuto o usa los "

@@ -92,6 +92,8 @@ class Title(BaseModel):
     original_name: str | None = None
     # Name and synopsis by app language (es, pt); `name` and `synopsis` are the English ones.
     translations: dict[str, TitleText] = Field(default_factory=dict)
+    # The TMDB collection a movie belongs to (a film and its sequels), when it has one.
+    collection_id: int | None = None
 
     def text(self, locale: str) -> tuple[str, str, str | None]:
         """Name, synopsis and the original title to show under the name, in `locale`, falling

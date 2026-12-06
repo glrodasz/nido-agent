@@ -70,6 +70,32 @@ export interface TitleResult {
   misses: string[];
   // The family's own marks on this title, attached by the server; null when unmarked.
   mark?: TitleMark | null;
+  // The TMDB collection a movie belongs to (a film and its sequels); missing on older cards.
+  collection_id?: number | null;
+}
+
+export type RelatedKind = "collection" | "similar";
+
+/** One poster of a card's Collection or Similar list. */
+export interface RelatedItem {
+  media_type: MediaType;
+  tmdb_id: number;
+  title: string;
+  year: number | null;
+  poster_url: string | null;
+  // Whether it suits the family: rated above the youngest, hidden by the family, or with nowhere
+  // to watch it in its regions. Similar titles are always "ok"; a collection shows every part.
+  fit: "ok" | "age" | "hidden" | "unavailable";
+  age: number | null;
+  // The card's own title, in its place in the collection.
+  current: boolean;
+}
+
+export interface RelatedList {
+  kind: RelatedKind;
+  // The collection's name in the page's language.
+  name: string | null;
+  items: RelatedItem[];
 }
 
 /** Requests a family made today, and its daily limit; null limit = no limit (owner families). */

@@ -13,6 +13,7 @@ import type {
 import { fmt, formatNumber, t } from "../i18n";
 import { currentTheme, setTheme, type Theme } from "../logic/theme";
 import FamilyMembers from "./FamilyMembers";
+import { FamilyTitlesContext } from "./FamilyTitles";
 import Finder from "./Finder";
 import HiddenTitles from "./HiddenTitles";
 import Icon from "./Icon";
@@ -348,7 +349,15 @@ export default function App() {
             {error}
           </p>
         )}
-        <ScreenGuard>{body}</ScreenGuard>
+        <FamilyTitlesContext.Provider
+          value={{
+            savedKeys: new Set(watchlist.map(itemKey)),
+            marks: new Map(marks.map((m) => [m.key, m])),
+            onMark: markTitle,
+          }}
+        >
+          <ScreenGuard>{body}</ScreenGuard>
+        </FamilyTitlesContext.Provider>
       </main>
     </>
   );

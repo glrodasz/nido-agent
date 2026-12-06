@@ -17,6 +17,7 @@ import type { ComponentChildren } from "preact";
 import type { MarkChange, Offer, TitleMark, TitleResult } from "../logic/types";
 import Icon from "./Icon";
 import MediaViewer, { type Media } from "./MediaViewer";
+import RelatedTitles from "./RelatedTitles";
 import Spinner from "./Spinner";
 import TitleMarks from "./TitleMarks";
 
@@ -222,6 +223,15 @@ export default function TitleCard({
           youngest={youngest}
           baselineAge={result.age_baseline_min ?? null}
           onMark={onMark}
+        />
+
+        <RelatedTitles
+          result={result}
+          services={services}
+          showRegion={showRegion}
+          onToggleSave={onToggleSave}
+          youngest={youngest}
+          watchingYoungest={watchingYoungest}
         />
 
         <details class="more">

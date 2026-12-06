@@ -52,6 +52,27 @@ class FakeToolbox:
         self.calls.append({"details": (media_type, tmdb_id), "regions": profile.regions})
         return {"title": "Paddington 2", "media_type": media_type, "tmdb_id": tmdb_id}
 
+    async def related(
+        self,
+        kind: str,
+        media_type: str,
+        tmdb_id: int,
+        profile: Any,
+        hidden: list[str] | None = None,
+        locale: str = "en",
+    ) -> dict[str, Any]:
+        self.calls.append(
+            {
+                "related": (kind, media_type, tmdb_id),
+                "ages": profile.children_ages,
+                "hidden": hidden,
+            }
+        )
+        return {"kind": kind, "name": None, "items": [{"media_type": "movie", "tmdb_id": 5}]}
+
+    async def is_related(self, media_type: str, tmdb_id: int, key: str) -> bool:
+        return (media_type, tmdb_id, key) == ("movie", 1, "movie:5")
+
 
 def client(**kwargs: Any) -> tuple[TestClient, FakeToolbox]:
     toolbox = kwargs.pop("toolbox", FakeToolbox())
@@ -776,6 +797,44 @@ def test_title_details_only_open_saved_or_marked_titles():
     c.put("/api/profile", json=PROFILE)
     assert c.get("/api/titles/movie/99").status_code == 404
     assert not any("details" in call for call in toolbox.calls)
+
+
+def test_title_details_open_a_poster_of_a_related_list():
+    c, _ = client()
+    c.put("/api/profile", json=PROFILE)
+    assert c.get("/api/titles/movie/5?via=movie:1").json()["result"]["tmdb_id"] == 5
+    assert c.get("/api/titles/movie/6?via=movie:1").status_code == 404
+    assert c.get("/api/titles/movie/5?via=movie:2").status_code == 404
+    assert c.get("/api/titles/movie/5?via=nonsense").status_code == 422
+
+
+def test_related_titles_follow_the_family_and_whoever_watches():
+    c, toolbox = client()
+    assert c.get("/api/titles/movie/1/related/similar").status_code == 409
+    c.put("/api/profile", json=PROFILE)
+    put_mark(c, 7, ban={"scope": "always"})
+    body = c.get("/api/titles/movie/1/related/similar").json()
+    assert body["items"] == [{"media_type": "movie", "tmdb_id": 5}]
+    assert toolbox.calls[-1] == {
+        "related": ("similar", "movie", 1),
+        "ages": [9, 6],
+        "hidden": ["movie:7"],
+    }
+    c.get("/api/titles/movie/1/related/collection?age=9")
+    assert toolbox.calls[-1]["ages"] == [9]
+    # Only one of the family's own children: the page cannot ask for an older audience.
+    assert c.get("/api/titles/movie/1/related/similar?age=16").status_code == 422
+    assert c.get("/api/titles/movie/1/related/sequels").status_code == 422
+
+
+def test_related_titles_have_their_own_daily_limit_and_leave_searches_alone():
+    c, _ = client(settings=Settings(store="memory", auth="none", max_related_per_day=2))
+    c.put("/api/profile", json=PROFILE)
+    assert c.get("/api/titles/movie/1/related/similar").status_code == 200
+    assert c.get("/api/titles/movie/1/related/collection").status_code == 200
+    over = c.get("/api/titles/movie/1/related/similar", headers={"X-Nido-Locale": "es"})
+    assert over.status_code == 429 and "Vuelven mañana" in over.json()["detail"]
+    assert c.post("/api/search", json={"media_type": "movie"}).json()["quota"]["used"] == 1
 
 
 def test_chat_answers_in_the_page_language_and_translates_the_cards():

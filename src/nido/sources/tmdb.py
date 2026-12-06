@@ -161,6 +161,33 @@ class TmdbClient:
         }
         return data
 
+    async def related_ids(self, media_type: MediaType, tmdb_id: int) -> dict[str, Any]:
+        """Titles TMDB suggests after this one, best first: its recommendations (what people who
+        liked it also liked), or its similar titles (same genres and keywords) when it has none."""
+        for path in ("recommendations", "similar"):
+            data = await self._get(f"/{media_type}/{tmdb_id}/{path}")
+            ids = [
+                int(i["id"]) for i in data.get("results", []) if i.get("id") and not i.get("adult")
+            ]
+            if ids:
+                return {"ids": ids}
+        return {"ids": []}
+
+    async def collection(self, collection_id: int) -> dict[str, Any]:
+        """A movie collection (a film and its sequels): its name per language and its parts in
+        release order, the ones without a date last."""
+        data = await self._get(f"/collection/{collection_id}", append_to_response="translations")
+        parts = sorted(
+            (p for p in data.get("parts") or [] if p.get("id")),
+            key=lambda p: (not p.get("release_date"), p.get("release_date") or ""),
+        )
+        names = {lang: text.name for lang, text in parse_translations(data).items() if text.name}
+        return {
+            "name": data.get("name") or "",
+            "names": names,
+            "ids": [int(p["id"]) for p in parts],
+        }
+
 
 # Series genres are compound ("Action & Adventure", "Sci-Fi & Fantasy"); these spellings name
 # the same part.
@@ -214,6 +241,7 @@ def parse_title(media_type: MediaType, data: dict[str, Any]) -> Title:
     poster = data.get("poster_path")
     released = data.get("release_date") if is_movie else data.get("first_air_date")
     imdb_id = data.get("imdb_id") or (data.get("external_ids") or {}).get("imdb_id")
+    collection = data.get("belongs_to_collection") or {}
     return Title(
         media_type=media_type,
         tmdb_id=int(data["id"]),
@@ -230,6 +258,7 @@ def parse_title(media_type: MediaType, data: dict[str, Any]) -> Title:
         trailers=parse_trailers(data),
         original_name=data.get("original_title") or data.get("original_name") or None,
         translations=parse_translations(data),
+        collection_id=int(collection["id"]) if collection.get("id") else None,
     )
 
 
