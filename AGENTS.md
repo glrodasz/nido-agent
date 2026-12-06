@@ -31,3 +31,61 @@ the browser's languages, for an unprefixed first visit).
   `Toolbox.details`) need a translation rule in `src/nido/i18n.py`; `tests/test_i18n.py` lists
   them, so add new ones there.
 - The web app sends its language in `X-Nido-Locale`; Ask Nido answers in it.
+
+## Design and UI consistency
+
+These are the family's standing design decisions. New UI follows them, and a change that
+breaks one needs the owner's say first. Styles live in `web/src/styles/global.css`; reuse the
+shared classes named here instead of writing new look-alikes.
+
+### Cards and lists
+
+- **One title card, the same everywhere.** `TitleCard` (`web/src/islands/TitleCard.tsx`) shows
+  the same content in Find, Ask Nido, Today's picks, the Watchlist and the hidden-titles list.
+  Anything added to the card shows up in all of them; never fork a per-screen variant.
+- **Never a card inside a card.** A list of titles has no `.panel` around it: a section
+  heading, then each title as its own card, like the results. Opening a row expands that card
+  in place (`useTitleRows` in `web/src/islands/TitleRows.tsx`, shared by every list).
+- **Rows are all the same size.** A closed row carries one action at most; every other action
+  lives inside the open card.
+- **Section headings carry an icon** (`.section-title` with `.section-title-icon`).
+- **Phones (≤560px):** beside the poster only the title, meta and synopsis; the rest of the
+  card (`.card-rest`) spans the full width under the poster. Marks are wide buttons with the
+  icon and the full label, two per row, never icon-only.
+- **The watch button is a split button** (`.svc-btn` + `.svc-split`): the main part opens the
+  first service in `SERVICE_PRIORITY` (`web/src/logic/format.ts`) the family has, and the
+  arrow lists their other services.
+- **Ask Nido answers with cards only**, never a text answer next to them.
+
+### Buttons, links and controls
+
+- **Take-back actions are quiet links** (`.link.link-quiet`), never a boxed button: remove a
+  title, remove or leave a member, suggest again, cancel.
+- **Destructive actions use `.btn-danger`** (red outline with an icon, like Sign out).
+- **Secondary add buttons** are `.btn.btn-small.btn-with-icon` with the plus icon.
+- **Never two controls that do the same thing** on one screen. Labels are short, with an icon.
+- **Chips never contain a checkbox**; the chip's own state shows the selection.
+- **Every slider looks the same**: white thumb, 4px track, coral fill (`RangeSlider`,
+  `StopSlider`). A new slider reuses one of them.
+
+### Loading
+
+- **Every action that makes a request shows a loading state, and only one.** Other controls
+  are disabled meanwhile, without their own spinner.
+- **Searches (Find and Ask Nido) load in the cards area**: one status line with a spinner and
+  three `SkeletonCard`s. The chips and buttons that started the search are only disabled.
+- **Actions on a card or row** (save, marks, remove, invite) show the spinner on the pressed
+  control: `Spinner` and `usePending` from `web/src/islands/Spinner.tsx`.
+
+### Theme
+
+- **Light mode is the default.** Dark mode applies only when the user switches it on; never
+  follow the OS `prefers-color-scheme`.
+
+### Visual changes in pull requests
+
+- **Always attach screenshots** of a visual change, desktop and phone, to the PR description.
+  Host them on the never-merged `pr-assets` branch.
+- **Fixtures are neutral**: placeholder names ("Oldest", "parent"), made-up titles
+  ("Sample Movie A") and a placeholder SVG poster. No real people's names, photos or data.
+- User-visible text ships in English, Spanish and Portuguese (see Languages).
