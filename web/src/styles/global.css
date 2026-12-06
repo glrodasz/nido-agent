@@ -2156,14 +2156,11 @@ a.imdb:hover {
 
 .member-avatar {
   flex: none;
-  display: grid;
-  place-items: center;
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 50%;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  font-weight: 700;
 }
 
 .member-text {

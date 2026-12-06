@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@astrojs/preact": "^6.1.1",
+    "@dicebear/core": "^9.4.3",
+    "@dicebear/thumbs": "^9.4.2",
     "astro": "~7.3.8",
     "firebase": "^13.1.0",
     "preact": "^10.29.8"
