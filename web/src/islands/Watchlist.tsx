@@ -7,9 +7,8 @@ import Spinner, { usePending } from "./Spinner";
 import { type Entry, fromMark, info, useTitleRows } from "./TitleRows";
 
 interface Props {
+  // Saved to watch: none of them is marked seen.
   items: WatchlistItem[];
-  onWatched: (item: WatchlistItem, watched: boolean) => Promise<void>;
-  onRemove: (item: WatchlistItem) => Promise<void>;
   marks: TitleMark[];
   onMark: (info: TitleInfo, change: MarkChange) => Promise<void>;
   profile: Profile;
@@ -53,28 +52,20 @@ function MarkBadges({ mark }: { mark: TitleMark | undefined }) {
   );
 }
 
-export default function Watchlist({
-  items,
-  onWatched,
-  onRemove,
-  marks,
-  onMark,
-  profile,
-  savedKeys,
-  onToggleSave,
-}: Props) {
+const byName = (a: TitleMark, b: TitleMark) => a.name.localeCompare(b.name);
+
+/** The family's two lists. A title sits in one only: to watch until it is marked seen, and on
+ * repeat when the kids ask for it again. Seen alone is a mark on the card, not a list. */
+export default function Watchlist({ items, marks, onMark, profile, savedKeys, onToggleSave }: Props) {
   const [pending, track] = usePending();
   const busy = pending !== null;
   const markByKey = new Map(marks.map((m) => [m.key, m]));
   const titleRow = useTitleRows({ marks, onMark, profile, savedKeys, onToggleSave });
-  const row = (e: Entry, actions: ComponentChildren) =>
-    titleRow(e, actions, <MarkBadges mark={markByKey.get(e.key)} />);
 
   // A hidden title stays out of every list that suggests what to put on.
-  const onRepeat = marks
-    .filter((m) => m.rewatch && !m.ban_active)
-    .sort((a, b) => a.name.localeCompare(b.name));
-  if (items.length === 0 && onRepeat.length === 0) {
+  const onRepeat = marks.filter((m) => m.rewatch && !m.ban_active).sort(byName);
+  const toWatch = items.filter((i) => !markByKey.get(fromItem(i).key)?.seen);
+  if (toWatch.length === 0 && onRepeat.length === 0) {
     return (
       <div class="empty">
         <h2 class="section-title">{t.watchlist.emptyTitle}</h2>
@@ -83,84 +74,48 @@ export default function Watchlist({
     );
   }
 
-  const itemActions = (item: WatchlistItem) => {
-    const key = fromItem(item).key;
-    return (
-      <>
-        <button
-          type="button"
-          class={item.watched ? "key key-small key-on" : "key key-small"}
-          aria-pressed={item.watched}
-          aria-busy={pending === `watched:${key}`}
-          disabled={busy}
-          onClick={() => track(`watched:${key}`, () => onWatched(item, !item.watched))}
-        >
-          {pending === `watched:${key}` ? <Spinner /> : <Icon name="eye" />}
-          {t.watchlist.watched}
-        </button>
-        <button
-          type="button"
-          class="link link-quiet"
-          aria-busy={pending === `remove:${key}`}
-          disabled={busy}
-          onClick={() => track(`remove:${key}`, () => onRemove(item))}
-        >
-          {pending === `remove:${key}` && <Spinner />}
-          {t.watchlist.remove}
-        </button>
-      </>
+  // A closed row carries one action; the open card has every mark, so its footer needs none.
+  const row = (e: Entry, action: string, change: MarkChange, label: ComponentChildren, primary = false) =>
+    titleRow(
+      e,
+      <button
+        type="button"
+        class={primary ? "key key-small" : "link link-quiet"}
+        aria-busy={pending === `${action}:${e.key}`}
+        disabled={busy}
+        onClick={() => track(`${action}:${e.key}`, () => onMark(info(e), change))}
+      >
+        {pending === `${action}:${e.key}` ? <Spinner /> : primary && <Icon name="eye" />}
+        {label}
+      </button>,
+      <MarkBadges mark={markByKey.get(e.key)} />,
+      null,
     );
-  };
 
-  const list = (group: WatchlistItem[]) => (
-    <ul class="watchlist">{group.map((item) => row(fromItem(item), itemActions(item)))}</ul>
-  );
-  const toWatch = items.filter((i) => !i.watched);
-  const watched = items.filter((i) => i.watched);
+  const section = (icon: IconName, title: string, body: string, rows: ComponentChildren[]) =>
+    rows.length > 0 && (
+      <section class="list-section">
+        <h2 class="section-title section-title-icon">
+          <Icon name={icon} /> {title}
+        </h2>
+        <p class="muted">{body}</p>
+        <ul class="watchlist">{rows}</ul>
+      </section>
+    );
+
   return (
     <div class="lists">
-      {toWatch.length > 0 && (
-        <>
-          <h2 class="section-title section-title-icon">
-            <Icon name="bookmark" /> {t.watchlist.toWatch}
-          </h2>
-          {list(toWatch)}
-        </>
+      {section(
+        "bookmark",
+        t.watchlist.toWatch,
+        t.watchlist.toWatchBody,
+        toWatch.map((i) => row(fromItem(i), "seen", { seen: true }, t.marks.seen, true)),
       )}
-      {onRepeat.length > 0 && (
-        <section class="on-repeat">
-          <h2 class="section-title section-title-icon">
-            <Icon name="repeat" /> {t.watchlist.onRepeat}
-          </h2>
-          <p class="muted">{t.watchlist.onRepeatBody}</p>
-          <ul class="watchlist">
-            {onRepeat.map((m) =>
-              row(
-                fromMark(m),
-                <button
-                  type="button"
-                  class="link link-quiet"
-                  aria-busy={pending === `repeat:${m.key}`}
-                  disabled={busy}
-                  onClick={() =>
-                    track(`repeat:${m.key}`, () => onMark(info(fromMark(m)), { rewatch: false }))
-                  }
-                >
-                  {pending === `repeat:${m.key}` && <Spinner />}
-                  {t.watchlist.remove}
-                </button>,
-              ),
-            )}
-          </ul>
-        </section>
-      )}
-      {watched.length > 0 && (
-        <>
-          <h2 class="section-title section-title-icon">
-            <Icon name="eye" /> {t.watchlist.watchedList}
-          </h2>
-          {list(watched)}
-        </>
+      {section(
+        "repeat",
+        t.watchlist.onRepeat,
+        t.watchlist.onRepeatBody,
+        onRepeat.map((m) => row(fromMark(m), "repeat", { rewatch: false }, t.watchlist.remove)),
       )}
     </div>
   );

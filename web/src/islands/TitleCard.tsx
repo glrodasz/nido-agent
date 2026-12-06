@@ -32,7 +32,7 @@ interface Props {
   // The youngest of whoever watches now, for the verdict; the family's youngest when left out.
   watchingYoungest?: number;
   onMark: (change: MarkChange) => Promise<void>;
-  // Extra controls at the bottom of the card, e.g. the watchlist's Watched and Hide details.
+  // Extra controls at the bottom of the card, e.g. the lists' Hide details.
   footer?: ComponentChildren;
 }
 

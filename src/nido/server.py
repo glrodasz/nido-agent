@@ -178,7 +178,6 @@ class WatchlistUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=300)
     year: int | None = None
     poster_url: HttpUrl | None = None
-    watched: bool = False
 
 
 class BanRequest(BaseModel):
@@ -986,9 +985,38 @@ def create_app(
             "items": [present_log(r, family) for r in records],
         }
 
+    async def settle_lists(family: str) -> tuple[list[WatchlistItem], list[TitleMark]]:
+        """A title sits in one list only: to watch (saved) until it is seen, then on repeat if
+        the kids ask for it again; Seen alone is a mark, not a list. Data
+        from before that rule is settled here on read: the watchlist's old "watched" flag becomes
+        the Seen mark, and a title the family has seen leaves the to-watch list."""
+        items = await store.list_watchlist(family)
+        marks = {m.title.key: m for m in await store.list_marks(family)}
+        to_watch = []
+        for item in items:
+            mark = marks.get(item.title.key)
+            if item.watched and not (mark and mark.seen):
+                mark = (
+                    mark
+                    or TitleMark(
+                        title=item.title,
+                        name=item.name,
+                        year=item.year,
+                        poster_url=item.poster_url,
+                        updated_at=item.added_at,
+                    )
+                ).model_copy(update={"seen": True})
+                await store.put_mark(family, mark)
+                marks[item.title.key] = mark
+            if mark and mark.seen:
+                await store.delete_watchlist_item(family, item.title.key)
+            else:
+                to_watch.append(item)
+        return to_watch, list(marks.values())
+
     @app.get("/api/watchlist")
     async def list_watchlist(family: Family) -> dict[str, Any]:
-        items = await store.list_watchlist(family)
+        items, _ = await settle_lists(family)
         return {"items": [i.model_dump(mode="json") for i in items]}
 
     @app.put("/api/watchlist/{media_type}/{tmdb_id}")
@@ -1002,15 +1030,20 @@ def create_app(
             name=update.name,
             year=update.year,
             poster_url=update.poster_url,
-            watched=update.watched,
             added_at=existing.added_at if existing else datetime.now(UTC),
         )
         await store.put_watchlist_item(family, item)
-        await follow_up(
-            family,
-            ref.key,
-            [k for k, now in (("saved", existing is None), ("watched", update.watched)) if now],
-        )
+        # To watch means not seen yet: saving a seen title takes its Seen and On repeat back.
+        mark = await store.get_mark(family, ref.key)
+        if mark and mark.seen:
+            mark = mark.model_copy(
+                update={"seen": False, "rewatch": False, "updated_at": datetime.now(UTC)}
+            )
+            if mark.empty:
+                await store.delete_mark(family, ref.key)
+            else:
+                await store.put_mark(family, mark)
+        await follow_up(family, ref.key, ["saved"] if existing is None else [])
         return {"item": item.model_dump(mode="json")}
 
     @app.delete("/api/watchlist/{media_type}/{tmdb_id}")
@@ -1023,7 +1056,7 @@ def create_app(
     @app.get("/api/titles")
     async def list_marks(family: Family) -> dict[str, Any]:
         profile = await store.get_profile(family)
-        marks = await store.list_marks(family)
+        _, marks = await settle_lists(family)
         return {"items": [present_mark(m, profile) for m in marks]}
 
     @app.get("/api/titles/{media_type}/{tmdb_id}")
@@ -1075,6 +1108,12 @@ def create_app(
         for flag in MARK_FLAGS:
             if getattr(update, flag) is not None:
                 changes[flag] = getattr(update, flag)
+        # On repeat is a kind of seen: turning it on marks the title seen, and taking Seen back
+        # takes On repeat with it.
+        if changes.get("rewatch"):
+            changes["seen"] = True
+        elif changes.get("seen") is False:
+            changes["rewatch"] = False
         # Liked and disliked are one three-way choice per audience: turning one on clears the other.
         for liked, disliked in OPPOSITE_MARKS:
             if changes.get(liked) and changes.get(disliked):
@@ -1113,6 +1152,9 @@ def create_app(
             await store.delete_mark(family, ref.key)
         else:
             await store.put_mark(family, mark)
+        if mark.seen:
+            # Seen it: it leaves the to-watch list.
+            await store.delete_watchlist_item(family, ref.key)
         return {"item": present_mark(mark, profile)}
 
     def present_member(m: Member, me: Member) -> dict[str, Any]:

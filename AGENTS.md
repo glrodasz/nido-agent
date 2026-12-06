@@ -48,6 +48,10 @@ shared classes named here instead of writing new look-alikes.
   in place (`useTitleRows` in `web/src/islands/TitleRows.tsx`, shared by every list).
 - **Rows are all the same size.** A closed row carries one action at most; every other action
   lives inside the open card.
+- **A title sits in one list only.** The Watchlist tab has two lists: To watch (the card's
+  "To watch" button, never called Save) and On repeat. Marking a title Seen takes it off To
+  watch; On repeat marks it Seen too. Seen is one mark on the card, not a list, and no list adds
+  its own "watched" flag or button.
 - **Section headings carry an icon** (`.section-title` with `.section-title-icon`).
 - **Phones (≤560px):** beside the poster only the title, meta and synopsis; the rest of the
   card (`.card-rest`) spans the full width under the poster. Marks are wide buttons with the

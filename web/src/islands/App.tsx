@@ -149,6 +149,8 @@ export default function App() {
         !updated.rewatch &&
         !updated.ban;
       setMarks((all) => [...(empty ? [] : [updated]), ...all.filter((m) => m.key !== updated.key)]);
+      // Seen it: the server took it off the to-watch list.
+      if (updated.seen) setWatchlist((w) => w.filter((i) => itemKey(i) !== updated.key));
     } catch (err) {
       setError(err instanceof Error ? err.message : t.app.markFailed);
     }
@@ -163,34 +165,9 @@ export default function App() {
       } else {
         const item = await api.save(result);
         setWatchlist((w) => [item, ...w]);
+        // To watch means not seen yet: the server took Seen and On repeat back.
+        if (marks.some((m) => m.key === key && m.seen)) setMarks(await api.marks());
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.app.watchlistFailed);
-    }
-  }
-
-  async function setWatched(item: WatchlistItem, watched: boolean) {
-    try {
-      const updated = await api.save(
-        {
-          media_type: item.title.media_type,
-          tmdb_id: item.title.tmdb_id,
-          title: item.name,
-          year: item.year,
-          poster_url: item.poster_url,
-        },
-        watched,
-      );
-      setWatchlist((w) => w.map((i) => (itemKey(i) === itemKey(item) ? updated : i)));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.app.watchlistFailed);
-    }
-  }
-
-  async function remove(item: WatchlistItem) {
-    try {
-      await api.unsave(item.title.media_type, item.title.tmdb_id);
-      setWatchlist((w) => w.filter((i) => itemKey(i) !== itemKey(item)));
     } catch (err) {
       setError(err instanceof Error ? err.message : t.app.watchlistFailed);
     }
@@ -308,8 +285,6 @@ export default function App() {
     body = (
       <Watchlist
         items={watchlist}
-        onWatched={setWatched}
-        onRemove={remove}
         marks={marks}
         onMark={markTitle}
         profile={profile}
