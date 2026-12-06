@@ -2001,8 +2001,87 @@ a.imdb:hover {
   padding: 0.1rem 0.3rem;
 }
 
+/* Closes the Watchlist tab, folded: the heading is what opens it. */
 .hidden-titles {
-  margin-top: 1.75rem;
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.hidden-titles > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 8px;
+}
+
+.hidden-titles > summary::-webkit-details-marker {
+  display: none;
+}
+
+.hidden-titles > summary .section-title {
+  margin: 0;
+}
+
+.hidden-chev {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform 150ms;
+}
+
+.hidden-titles[open] > summary .hidden-chev {
+  transform: rotate(180deg);
+}
+
+.hidden-titles > p {
+  margin: 0.5rem 0 1rem;
+}
+
+/* A question before an action, over a dimmed page. */
+.confirm-dialog {
+  width: min(92vw, 26rem);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.6);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(17 22 27 / 0.7);
+  backdrop-filter: blur(3px);
+}
+
+.confirm-dialog-content {
+  padding: 1.25rem;
+}
+
+.confirm-dialog-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+}
+
+.confirm-dialog-content p {
+  margin: 0;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.confirm-dialog-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1rem;
 }
 
 /* Why Nido leaves a title out: one heading per reason, and a pill for what differs per row. */

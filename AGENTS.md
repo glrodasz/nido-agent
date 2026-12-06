@@ -52,6 +52,9 @@ shared classes named here instead of writing new look-alikes.
   "To watch" button, never called Save) and On repeat. Marking a title Seen takes it off To
   watch; On repeat marks it Seen too. Seen is one mark on the card, not a list, and no list adds
   its own "watched" flag or button.
+- **The titles Nido won't suggest close the Watchlist tab** as a folded section (`HiddenTitles`),
+  after the two lists. Its groups go: hidden until an age, hidden at every age, not liked, bans
+  that lifted.
 - **Section headings carry an icon** (`.section-title` with `.section-title-icon`).
 - **Phones (≤560px):** beside the poster only the title, meta and synopsis; the rest of the
   card (`.card-rest`) spans the full width under the poster. Marks are wide buttons with the
@@ -65,6 +68,9 @@ shared classes named here instead of writing new look-alikes.
 
 - **Take-back actions are quiet links** (`.link.link-quiet`), never a boxed button: remove a
   title, remove or leave a member, suggest again, cancel.
+- **"Suggest again" asks first** in the hidden-titles list, with `ConfirmDialog`
+  (`web/src/islands/ConfirmDialog.tsx`): a themed native dialog, never `window.confirm`. A new
+  confirmation reuses it; its confirm button carries the spinner.
 - **Destructive actions use `.btn-danger`** (red outline with an icon, like Sign out).
 - **A title card ends in a row of tabs** (`.card-tabs`): Details, Collection (when the movie
   has one) and Similar, all closed until pressed, with the destructive action as a red link
