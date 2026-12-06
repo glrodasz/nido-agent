@@ -3,7 +3,7 @@ import { fmt, t } from "../i18n";
 import { api } from "../logic/api";
 import { posterHue } from "../logic/format";
 import type { RelatedItem, RelatedKind, RelatedList, TitleResult } from "../logic/types";
-import { FamilyTitlesContext } from "./FamilyTitles";
+import { FamilyTitlesContext, ReplaceCardContext } from "./FamilyTitles";
 import Icon from "./Icon";
 import Spinner from "./Spinner";
 import TitleCard from "./TitleCard";
@@ -22,7 +22,7 @@ const keyOf = (i: Pick<RelatedItem, "media_type" | "tmdb_id">) => `${i.media_typ
 /**
  * A card's Collection and Similar buttons. Nothing is asked of the server until one is pressed;
  * then its posters show under the buttons, and a poster opens that title's full card over the
- * page. Part of every TitleCard, so it is the same wherever a card shows.
+ * page, or in place of the card already open there. Part of every TitleCard, so it is the same wherever a card shows.
  */
 export default function RelatedTitles({
   result,
@@ -33,6 +33,8 @@ export default function RelatedTitles({
   watchingYoungest,
 }: Props) {
   const family = useContext(FamilyTitlesContext);
+  // Inside another card's dialog: a poster swaps that dialog's card.
+  const replaceCard = useContext(ReplaceCardContext);
   const [shown, setShown] = useState<RelatedKind | null>(null);
   const [lists, setLists] = useState<Partial<Record<RelatedKind, RelatedList>>>({});
   const [loading, setLoading] = useState<RelatedKind | null>(null);
@@ -69,7 +71,8 @@ export default function RelatedTitles({
     setError(null);
     setOpening(keyOf(item));
     try {
-      setCard(await api.details(item.media_type, item.tmdb_id, keyOf(result)));
+      const next = await api.details(item.media_type, item.tmdb_id, keyOf(result));
+      (replaceCard ?? setCard)(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.watchlist.detailsFailed);
     } finally {
@@ -182,8 +185,10 @@ export default function RelatedTitles({
         )}
       </div>
       {card && (
-        <TitleDialog title={card.title} onClose={() => setCard(null)}>
+        <TitleDialog title={card.title} onClose={() => setCard(null)} onReplace={setCard}>
           <TitleCard
+            // A new title starts as a fresh card: nothing left open from the one before.
+            key={keyOf(card)}
             result={card}
             services={services}
             showRegion={showRegion}
@@ -213,13 +218,20 @@ function StripPoster({ item }: { item: RelatedItem }) {
 function TitleDialog({
   title,
   onClose,
+  onReplace,
   children,
 }: {
   title: string;
   onClose: () => void;
+  onReplace: (card: TitleResult) => void;
   children: preact.ComponentChildren;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+
+  // Another title took the dialog over: start at its top.
+  useEffect(() => {
+    ref.current?.scrollTo?.(0, 0);
+  }, [title]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -232,7 +244,7 @@ function TitleDialog({
       class="title-dialog"
       aria-label={title}
       onClose={(e) => {
-        // A dialog inside this one (a poster, a trailer, another card) closes on its own.
+        // A dialog inside this one (a poster, a trailer) closes on its own.
         if (e.target === e.currentTarget) onClose();
       }}
       onClick={(e) => {
@@ -244,7 +256,7 @@ function TitleDialog({
           <Icon name="x" />
           <span class="sr-only">{t.card.close}</span>
         </button>
-        {children}
+        <ReplaceCardContext.Provider value={onReplace}>{children}</ReplaceCardContext.Provider>
       </div>
     </dialog>
   );
