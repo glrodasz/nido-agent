@@ -91,6 +91,7 @@ class TmdbClient:
         genre_ids: Iterable[int] = (),
         without_genre_ids: Iterable[int] = (),
         all_genres: bool = False,
+        keyword_ids: Iterable[int] = (),
         max_certification: str | None = None,
         certification_country: str | None = None,
         max_runtime_min: int | None = None,
@@ -110,6 +111,8 @@ class TmdbClient:
             "with_genres": ("," if all_genres else "|").join(str(g) for g in genre_ids) or None,
             # Excluding several genres drops a title that has any of them.
             "without_genres": ",".join(str(g) for g in without_genre_ids) or None,
+            # Any of the keywords: "christmas" or "holiday".
+            "with_keywords": "|".join(str(k) for k in keyword_ids) or None,
             "with_runtime.lte": max_runtime_min,
             # TMDB stores an unknown runtime as 0, which would pass any limit.
             "with_runtime.gte": min_runtime_min or (1 if max_runtime_min else None),
@@ -132,6 +135,11 @@ class TmdbClient:
         """Titles matching a name, best match first."""
         data = await self._get(f"/search/{media_type}", query=query, include_adult="false")
         return [parse_title(media_type, item) for item in data.get("results", [])]
+
+    async def keywords(self, query: str) -> dict[str, int]:
+        """TMDB keywords matching a word or phrase, best match first: name -> id."""
+        data = await self._get("/search/keyword", query=query)
+        return {k["name"]: int(k["id"]) for k in data.get("results", []) if k.get("name")}
 
     async def genres(self, media_type: MediaType) -> dict[str, int]:
         """TMDB genre name -> id. Movies and series have different lists."""

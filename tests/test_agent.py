@@ -24,6 +24,16 @@ def test_budget_caps_calls_per_turn_and_resets_on_next_turn():
     budget.before_model(Ctx("b"), None)
 
 
+def test_tool_budget_caps_tool_calls_per_turn():
+    from nido.agent.budget import ToolBudget
+
+    budget = ToolBudget(max_calls=2)
+    assert budget.before_tool(None, {}, Ctx("a")) is None
+    assert budget.before_tool(None, {}, Ctx("a")) is None
+    assert "error" in budget.before_tool(None, {}, Ctx("a"))
+    assert budget.before_tool(None, {}, Ctx("b")) is None
+
+
 def test_interleave_merges_regions_without_duplicates():
     from nido.agent.tools import _interleave
 

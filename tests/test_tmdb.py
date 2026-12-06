@@ -365,3 +365,28 @@ async def test_discover_asks_for_a_runtime_range():
     await client.discover(MediaType.MOVIE, region="SE", max_runtime_min=40)
     assert route.calls.last.request.url.params["with_runtime.gte"] == "1"
     await client.aclose()
+
+
+@respx.mock
+async def test_discover_asks_for_any_of_the_keywords():
+    route = respx.get(f"{BASE_URL}/discover/movie").mock(
+        return_value=httpx.Response(200, json={"results": []})
+    )
+    client = TmdbClient("token")
+    await client.discover(MediaType.MOVIE, region="SE", keyword_ids=[207317, 65])
+    assert route.calls.last.request.url.params["with_keywords"] == "207317|65"
+    await client.discover(MediaType.MOVIE, region="SE")
+    await client.aclose()
+    assert "with_keywords" not in route.calls.last.request.url.params
+
+
+@respx.mock
+async def test_keywords_come_best_match_first():
+    found = [{"id": 207317, "name": "christmas"}, {"id": 5570, "name": "christmas tree"}]
+    route = respx.get(f"{BASE_URL}/search/keyword").mock(
+        return_value=httpx.Response(200, json={"results": found})
+    )
+    client = TmdbClient("token")
+    assert await client.keywords("christmas") == {"christmas": 207317, "christmas tree": 5570}
+    await client.aclose()
+    assert route.calls.last.request.url.params["query"] == "christmas"

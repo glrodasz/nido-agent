@@ -97,10 +97,24 @@ class TurnRecorder:
         titles = [_title(r) for r in results] + [{**_title(r), "near_miss": True} for r in misses]
         if titles:
             found["titles"] = titles[:MAX_TITLES_PER_TOOL]
-        for extra in ("ignored_genres", "not_found", "not_available", "error"):
+        for extra in (
+            "ignored_genres",
+            "themes",
+            "themes_without_matches",
+            "not_found",
+            "not_available",
+            "error",
+        ):
             if output.get(extra):
                 found[extra] = _plain(output[extra])
         call["found"] = found
+        # find_titles fills in the page's filters the model left out: the log shows the search
+        # that ran, and keeps what the model itself sent beside it.
+        applied = output.get("searched_with")
+        if isinstance(applied, dict) and applied:
+            merged = {**call["args"], **_plain(applied)}
+            if merged != call["args"]:
+                call["model_args"], call["args"] = call["args"], merged
 
     def record(
         self,

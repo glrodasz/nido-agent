@@ -41,6 +41,23 @@ LOCALE_STATE_KEY = "locale"
 # as the floor: the model may narrow a search, never loosen it.
 GUARD_STATE_KEY = "family_guard"
 
+# The Find page's filters when the question was asked ({"media_type": "movie", "genres": [...],
+# "exclude_genres": [...], ...}); the server sets it on every chat turn. The model was seen to
+# drop them (a Christmas question lost the page's genres and its excluded ones), so find_titles
+# fills in whatever the model leaves out instead of trusting it to copy them.
+PAGE_FILTERS_STATE_KEY = "page_filters"
+
+# released_since the model passes for "classics" or "any year": no release filter at all, where
+# leaving the argument out means the page's choice.
+ANY_YEAR = 1900
+
+# Themes one search may ask for, and how long one may be: each is a TMDB keyword lookup.
+MAX_THEMES = 3
+MAX_THEME_CHARS = 40
+# The model writes the themes and they go into a TMDB query and the quality log, so only words
+# get through: no dots, slashes or symbols a link or an instruction would need.
+THEME_NOISE = re.compile(r"[^\w' -]|_")
+
 # Regions one search may cover: each one multiplies the TMDB calls a search makes.
 MAX_REGIONS = 5
 IMDB_ID = re.compile(r"tt\d{5,10}")
@@ -60,6 +77,53 @@ def guarded_avoid(requested: list[str] | None, guard: dict[str, Any] | None) -> 
     """Categories to avoid: the saved ones always, plus any the parent adds in the chat."""
     saved = list((guard or {}).get("avoid") or [])
     return list(dict.fromkeys([*saved, *(requested or [])]))
+
+
+def clean_themes(themes: list[str] | None) -> list[str]:
+    """Lowercase words or short phrases, at most MAX_THEMES of them."""
+    out = [
+        " ".join(THEME_NOISE.sub(" ", t.lower()).split())[:MAX_THEME_CHARS].strip()
+        for t in themes or []
+        if isinstance(t, str)
+    ]
+    return list(dict.fromkeys(t for t in out if t))[:MAX_THEMES]
+
+
+def with_page_filters(args: dict[str, Any], page: dict[str, Any] | None) -> dict[str, Any]:
+    """The model's find_titles arguments on top of the Find page's filters: an argument the
+    model leaves out takes the page's value, and the page's excluded genres always apply, except
+    one this request asks for by name. A question about the other media type (series while the
+    page is on movies) keeps only the excluded genres: lengths and genre lists differ by type."""
+    if not page:
+        return args
+    out = dict(args)
+    asked = {g.strip().lower() for g in args.get("genres") or []}
+    out["exclude_genres"] = list(
+        dict.fromkeys(
+            [
+                *(args.get("exclude_genres") or []),
+                *(g for g in page.get("exclude_genres") or [] if g.strip().lower() not in asked),
+            ]
+        )
+    )
+    # No year from the model means the page's choice; ANY_YEAR ("classics", "any year") lifts it.
+    since = args.get("released_since") or page.get("released_since")
+    out["released_since"] = since if since and since > ANY_YEAR else None
+    if page.get("media_type") != args.get("media_type"):
+        return out
+    if not args.get("genres") and page.get("genres"):
+        excluded = {g.strip().lower() for g in args.get("exclude_genres") or []}
+        out["genres"] = [g for g in page["genres"] if g.strip().lower() not in excluded]
+        out["match_all_genres"] = bool(page.get("match_all_genres"))
+    # A length the request names replaces the page's whole range: "something short" on a page
+    # set to 40 minutes or more must not end up between 40 and 40.
+    asked_length = any(args.get(n) is not None for n in ("min_runtime_min", "max_runtime_min"))
+    for name in ("min_runtime_min", "max_runtime_min", "min_imdb_rating"):
+        if name != "min_imdb_rating" and asked_length:
+            continue
+        if out.get(name) is None and page.get(name) is not None:
+            out[name] = page[name]
+    return out
 
 
 def clean_regions(regions: list[str] | None) -> list[str]:
@@ -163,6 +227,21 @@ class Toolbox:
         )
         return data
 
+    async def _keywords(self, themes: list[str]) -> dict[str, int]:
+        """Themes -> TMDB keywords (name -> id): the keyword named exactly like the theme, or
+        TMDB's best match when there is none. A theme TMDB does not know is dropped."""
+        if not themes:
+            return {}
+        tmdb, _ = self._clients()
+        out: dict[str, int] = {}
+        for theme in themes:
+            found, _ = await self._cached(
+                f"tmdb:keywords:{theme}", PROVIDERS_TTL, lambda theme=theme: tmdb.keywords(theme)
+            )
+            exact = {n: i for n, i in found.items() if n.lower() == theme}
+            out.update(exact or dict(list(found.items())[:1]))
+        return out
+
     async def _imdb_rating(self, ref: TitleRef, imdb_id: str) -> Rating | None:
         _, omdb = self._clients()
         if omdb is None:
@@ -215,6 +294,7 @@ class Toolbox:
         released_since: int | None = None,
         exclude_genres: list[str] | None = None,
         match_all_genres: bool = False,
+        themes: list[str] | None = None,
         tool_context: ToolContext | None = None,
     ) -> dict[str, Any]:
         """Find a short, ranked list of movies or series for the family.
@@ -225,6 +305,8 @@ class Toolbox:
             services: subscribed services, any of: netflix, disney_plus, hbo_max, prime_video,
                 apple_tv_plus.
             genres: only titles with at least one of these genres, e.g. ["Adventure", "Comedy"].
+                Pass it only when this request names a genre; left out, the genres chosen on
+                the page apply.
             max_runtime_min: longest acceptable runtime in minutes (episode length for series).
                 For short films ("shorts", "something quick for the little one") use 40.
             min_imdb_rating: lowest acceptable IMDb score, 0-10.
@@ -238,33 +320,51 @@ class Toolbox:
             prefer_genres: genres to rank higher without excluding others, e.g. the family's
                 favourites.
             released_since: only titles released in this year or later (series: that aired an
-                episode since then, so a series still running counts as recent).
+                episode since then, so a series still running counts as recent). Left out, the
+                page's choice applies; pass 1900 for classics, older titles or any year.
             exclude_genres: leave out every title with any of these genres, e.g. ["Comedy"] for
                 "animation but no comedy".
             match_all_genres: true when a title needs every genre in `genres`, e.g. a romantic
                 comedy is genres ["Comedy", "Romance"] with match_all_genres true.
+            themes: what the titles must be about, when the request names a theme, an occasion
+                or a subject instead of a genre: one to three TMDB keywords, in English and
+                lowercase whatever language the parent writes in, e.g. ["christmas"] for
+                "Navidad en familia", ["dinosaur"], ["halloween"], ["road trip"]. A title with
+                any of them matches.
         """
         # Banned titles and the profile's limits come from session state the server writes each
         # turn, never from the model.
         hidden = tool_context.state.get(HIDDEN_STATE_KEY, []) if tool_context else []
         guard = tool_context.state.get(GUARD_STATE_KEY) if tool_context else None
+        page = tool_context.state.get(PAGE_FILTERS_STATE_KEY) if tool_context else None
+        chosen = with_page_filters(
+            {
+                "media_type": media_type,
+                "genres": genres,
+                "exclude_genres": exclude_genres,
+                "match_all_genres": match_all_genres,
+                "max_runtime_min": max_runtime_min,
+                "min_runtime_min": min_runtime_min,
+                "min_imdb_rating": min_imdb_rating,
+                "released_since": released_since,
+            },
+            page,
+        )
         output = await self.search(
-            media_type=media_type,
+            **chosen,
             children_ages=guarded_ages(children_ages, guard),
             services=services,
-            genres=genres,
-            max_runtime_min=max_runtime_min,
-            min_runtime_min=min_runtime_min,
-            min_imdb_rating=min_imdb_rating,
             avoid=guarded_avoid(avoid, guard),
             regions=regions,
             prefer_genres=prefer_genres,
-            released_since=released_since,
-            exclude_genres=exclude_genres,
-            match_all_genres=match_all_genres,
+            themes=themes,
             hidden=hidden,
             locale=tool_context.state.get(LOCALE_STATE_KEY, "en") if tool_context else "en",
         )
+        if page:
+            # What the search really ran with, for the quality log: the model's arguments alone
+            # no longer tell.
+            output = {**output, "searched_with": {k: v for k, v in chosen.items() if v}}
         return tag_seen(output, tool_context.state.get(SEEN_STATE_KEY, []) if tool_context else [])
 
     async def search(
@@ -282,12 +382,15 @@ class Toolbox:
         released_since: int | None = None,
         exclude_genres: list[str] | None = None,
         match_all_genres: bool = False,
+        themes: list[str] | None = None,
         hidden: list[str] | None = None,
         locale: str = "en",
     ) -> dict[str, Any]:
         """find_titles without the model: `hidden` lists title keys ("movie:123") the family
         banned, which never reach details, ranking or near misses. Titles and synopses come in
-        `locale` (en, es, pt), English where TMDB has no translation."""
+        `locale` (en, es, pt), English where TMDB has no translation. `themes` (TMDB keywords
+        like "christmas") keep only titles about one of them; when no title about them fits the
+        family, the search runs again without them and says so in "themes_without_matches"."""
         kind = MediaType(media_type)
         regions = clean_regions(regions) or clean_regions(list(self._settings.regions))
         wanted = genres or prefer_genres or exclude_genres
@@ -310,27 +413,41 @@ class Toolbox:
             min_runtime_min=min_runtime_min,
             min_imdb_rating=min_imdb_rating,
         )
-        candidates = await self._pool(
-            kind,
-            regions,
-            profile,
-            required,
-            set(hidden or []),
-            released_since,
-            excluded,
-            match_all_genres,
-        )
-        # OMDb's free key allows about 1,000 calls a day: only titles that pass the age and
-        # availability rules are worth an IMDb lookup.
-        unrated = profile.model_copy(update={"min_imdb_rating": None})
-        await asyncio.gather(*(self._rate(c) for c in candidates if evaluate(c, unrated)))
-        ranked = shortlist(candidates, profile)
+        themes = clean_themes(themes)
+        keywords = await self._keywords(themes)
+
+        async def run(keyword_ids: list[int]) -> tuple[list[Ranked], list[Candidate]]:
+            candidates = await self._pool(
+                kind,
+                regions,
+                profile,
+                required,
+                set(hidden or []),
+                released_since,
+                excluded,
+                match_all_genres,
+                keyword_ids,
+            )
+            # OMDb's free key allows about 1,000 calls a day: only titles that pass the age and
+            # availability rules are worth an IMDb lookup.
+            unrated = profile.model_copy(update={"min_imdb_rating": None})
+            await asyncio.gather(*(self._rate(c) for c in candidates if evaluate(c, unrated)))
+            return shortlist(candidates, profile), candidates
+
+        ranked, candidates = await run(list(keywords.values()))
+        # A theme nothing fits (or TMDB has no keyword for) must not leave the family with an
+        # empty page: the same search without it, flagged so the model can say so.
+        unmatched = bool(themes) and not (keywords and ranked)
+        if unmatched and keywords:
+            ranked, candidates = await run([])
         # Nothing to suggest is a dead end: show the closest titles, labelled with what they miss.
         missed = [] if ranked else near_misses(candidates, profile)
         ignored = [g for g in genres or [] if not tmdb_source.resolve_genres([g], available)]
         return {
             "regions": regions,
             **({"ignored_genres": ignored} if ignored else {}),
+            **({"themes": sorted(keywords)} if keywords and not unmatched else {}),
+            **({"themes_without_matches": themes} if unmatched else {}),
             "results": [_present(r, regions, locale) for r in ranked],
             "near_misses": [_present(r, regions, locale) for r in missed],
             "attribution": "Metadata: TMDB. Streaming availability: JustWatch via TMDB.",
@@ -346,6 +463,7 @@ class Toolbox:
         released_since: int | None = None,
         excluded: dict[str, int] | None = None,
         all_genres: bool = False,
+        keyword_ids: list[int] | None = None,
     ) -> list[Candidate]:
         """Candidates read one discover page at a time (every region's page interleaved), until
         ENOUGH_ELIGIBLE pass the age and availability rules or discover runs out. Banned titles
@@ -368,6 +486,7 @@ class Toolbox:
                         released_since,
                         list(excluded.values()),
                         all_genres,
+                        *([keyword_ids] if keyword_ids else []),
                     )
                     for region in regions
                 )
@@ -406,6 +525,7 @@ class Toolbox:
         released_since: int | None = None,
         without_genre_ids: list[int] | None = None,
         all_genres: bool = False,
+        keyword_ids: list[int] | None = None,
     ) -> list[int]:
         providers = await self._provider_ids(kind, region)
         provider_ids = [pid for key in profile.services for pid in providers.get(key, [])]
@@ -416,6 +536,7 @@ class Toolbox:
             genre_ids=genre_ids,
             without_genre_ids=without_genre_ids or [],
             all_genres=all_genres,
+            keyword_ids=keyword_ids or [],
             max_certification=prefilter_certification(profile.youngest, kind),
             certification_country="US",
             max_runtime_min=profile.max_runtime_min if kind is MediaType.MOVIE else None,

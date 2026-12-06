@@ -210,3 +210,15 @@ def test_recorder_tolerates_a_response_without_a_call():
             "found": {"results": 0, "near_misses": 0, "not_found": "Zzz"},
         }
     ]
+
+
+def test_log_shows_the_search_that_ran_and_keeps_what_the_model_sent():
+    recorder = TurnRecorder()
+    applied = {"media_type": "movie", "genres": ["Comedy", "Family"], "exclude_genres": ["Western"]}
+    output = {**FOUND, "searched_with": applied, "themes": ["christmas"]}
+    recorder.event(tool_event(output, args={"media_type": "movie", "genres": None}))
+    call = recorder.tools[0]
+    assert call["args"]["genres"] == ["Comedy", "Family"]
+    assert call["args"]["exclude_genres"] == ["Western"]
+    assert call["model_args"] == {"media_type": "movie", "genres": None}
+    assert call["found"]["themes"] == ["christmas"]
