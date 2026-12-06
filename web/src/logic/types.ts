@@ -108,7 +108,6 @@ export interface WatchlistItem {
   name: string;
   year: number | null;
   poster_url: string | null;
-  watched: boolean;
   added_at: string;
 }
 

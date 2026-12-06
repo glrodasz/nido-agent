@@ -45,7 +45,8 @@ interface Options {
 
 /** Rows of saved or marked titles that open into the title's full card, marks included.
  * `note` sits beside the closed row's year and type; `actions` follow the row and move to the
- * card's footer once it is open, unless the card gets its own `cardActions`. */
+ * card's footer once it is open, unless the card gets its own `cardActions` (null for none:
+ * never repeat in the footer a control the card already has). */
 export function useTitleRows({ marks, onMark, profile, savedKeys, onToggleSave }: Options) {
   // Opening details is a read, so it never blocks the actions on other rows.
   const [opening, setOpening] = useState<string | null>(null);

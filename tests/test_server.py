@@ -151,10 +151,10 @@ def test_search_passes_the_release_filter():
 def test_watchlist_upsert_keeps_added_at_and_deletes():
     c, _ = client()
     first = c.put("/api/watchlist/movie/1", json={"name": "Paddington 2", "year": 2017}).json()
-    again = c.put("/api/watchlist/movie/1", json={"name": "Paddington 2", "watched": True}).json()
+    again = c.put("/api/watchlist/movie/1", json={"name": "Paddington 2"}).json()
     assert again["item"]["added_at"] == first["item"]["added_at"]
     items = c.get("/api/watchlist").json()["items"]
-    assert [(i["name"], i["watched"]) for i in items] == [("Paddington 2", True)]
+    assert [i["name"] for i in items] == ["Paddington 2"]
     c.delete("/api/watchlist/movie/1")
     assert c.get("/api/watchlist").json()["items"] == []
 
@@ -527,10 +527,69 @@ def test_on_repeat_is_its_own_mark_and_never_hides_a_title():
     c, _ = client()
     item = put_mark(c, rewatch=True, seen=True)
     assert (item["rewatch"], item["seen"], item["ban_active"]) == (True, True, False)
-    item = put_mark(c, seen=False)
-    assert item["rewatch"] is True
-    put_mark(c, rewatch=False)
+    item = put_mark(c, rewatch=False)
+    assert (item["rewatch"], item["seen"]) == (False, True)
+    put_mark(c, seen=False)
     assert c.get("/api/titles").json()["items"] == []
+
+
+def test_a_seen_title_leaves_to_watch_and_on_repeat_is_a_kind_of_seen():
+    c, _ = client()
+
+    def saved() -> list[int]:
+        return [i["title"]["tmdb_id"] for i in c.get("/api/watchlist").json()["items"]]
+
+    c.put("/api/watchlist/movie/1", json={"name": "Paddington 2"})
+    assert saved() == [1]
+    # Seen it: it leaves the to-watch list.
+    assert put_mark(c, seen=True)["seen"] is True
+    assert saved() == []
+    # On repeat alone marks it seen; taking Seen back takes On repeat with it.
+    put_mark(c, seen=False)
+    item = put_mark(c, rewatch=True)
+    assert (item["rewatch"], item["seen"]) == (True, True)
+    put_mark(c, liked_child=True)
+    item = put_mark(c, seen=False)
+    assert (item["rewatch"], item["seen"], item["liked_child"]) == (False, False, True)
+    # Saving a seen title to watch takes Seen and On repeat back, and keeps the other marks.
+    put_mark(c, rewatch=True)
+    c.put("/api/watchlist/movie/1", json={"name": "Paddington 2"})
+    assert saved() == [1]
+    [mark] = c.get("/api/titles").json()["items"]
+    assert (mark["rewatch"], mark["seen"], mark["liked_child"]) == (False, False, True)
+
+
+def test_lists_stored_before_the_one_list_rule_settle_on_read():
+    import asyncio
+    from datetime import UTC, datetime
+
+    from nido.models import TitleMark, TitleRef, WatchlistItem
+
+    store = MemoryStore()
+    c, _ = client(store=store)
+    c.put("/api/profile", json=PROFILE)
+    family = c.get("/api/family").json()["members"][0]["family_id"]
+    now = datetime.now(UTC)
+
+    def item(tmdb_id: int, watched: bool) -> WatchlistItem:
+        ref = TitleRef(media_type="movie", tmdb_id=tmdb_id)
+        return WatchlistItem(title=ref, name=f"Title {tmdb_id}", watched=watched, added_at=now)
+
+    async def seed() -> None:
+        await store.put_watchlist_item(family, item(1, True))  # watched in the old list flag
+        await store.put_watchlist_item(family, item(2, False))  # saved and on repeat
+        await store.put_watchlist_item(family, item(3, False))  # still to watch
+        await store.put_mark(
+            family,
+            TitleMark(
+                title=item(2, False).title, name="Title 2", seen=True, rewatch=True, updated_at=now
+            ),
+        )
+
+    asyncio.run(seed())
+    marks = {m["key"]: m for m in c.get("/api/titles").json()["items"]}
+    assert marks["movie:1"]["seen"] is True and marks["movie:2"]["rewatch"] is True
+    assert [i["title"]["tmdb_id"] for i in c.get("/api/watchlist").json()["items"]] == [3]
 
 
 def test_clearing_every_mark_forgets_the_title():

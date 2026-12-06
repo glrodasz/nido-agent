@@ -1687,7 +1687,7 @@ a.imdb:hover {
   gap: 0.5rem;
 }
 
-.on-repeat {
+.list-section {
   display: grid;
   gap: 0.5rem;
   margin-bottom: 1rem;
@@ -1699,11 +1699,11 @@ a.imdb:hover {
   gap: 0.5rem;
 }
 
-.on-repeat .section-title {
+.list-section .section-title {
   margin-bottom: 0;
 }
 
-.on-repeat > p {
+.list-section > p {
   margin: 0 0 0.25rem;
 }
 

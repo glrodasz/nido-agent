@@ -295,6 +295,8 @@ class WatchlistItem(BaseModel):
     name: str
     year: int | None = None
     poster_url: HttpUrl | None = None
+    # Only on items stored before Seen became the one "watched" flag; the server turns it into
+    # the Seen mark the next time the family's lists load.
     watched: bool = False
     added_at: datetime
 

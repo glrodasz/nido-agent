@@ -93,12 +93,11 @@ export const api = {
   me: () => call<{ can_review: boolean }>("GET", "/me"),
   quality: (days: number) => call<QualityReport>("GET", `/quality?days=${days}`),
   watchlist: () => call<{ items: WatchlistItem[] }>("GET", "/watchlist").then((r) => r.items),
-  save: (t: TitleInfo, watched = false) =>
+  save: (t: TitleInfo) =>
     call<{ item: WatchlistItem }>("PUT", `/watchlist/${t.media_type}/${t.tmdb_id}`, {
       name: t.title,
       year: t.year,
       poster_url: t.poster_url,
-      watched,
     }).then((r) => r.item),
   unsave: (mediaType: MediaType, tmdbId: number) =>
     call<{ ok: boolean }>("DELETE", `/watchlist/${mediaType}/${tmdbId}`),
