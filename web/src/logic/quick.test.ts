@@ -8,6 +8,7 @@ import {
   isDefault,
   profileFilters,
   quickChips,
+  searchPayload,
 } from "./quick";
 import type { Profile, TitleMark } from "./types";
 
@@ -191,5 +192,30 @@ describe("cycleGenre", () => {
 describe("scoreTick", () => {
   it("shows the lowest stop as Any", () => {
     expect(SCORE_STOPS.map(scoreTick)).toEqual(["Any", "6", "7", "8", "9"]);
+  });
+});
+
+describe("searchPayload", () => {
+  const today = new Date("2026-12-05");
+
+  it("sends the filters a search and an Ask Nido question both start from", () => {
+    const filters = { ...DEFAULT_FILTERS, kind: "tv" as const, genres: ["Kids", "Romance"], excludeGenres: ["Comedy"] };
+    expect(searchPayload(filters, today)).toMatchObject({
+      media_type: "tv",
+      // Romance is a movie genre: it stays picked but does not filter series.
+      genres: ["Kids"],
+      exclude_genres: ["Comedy"],
+      match_all_genres: undefined,
+      released_since: 2021,
+    });
+  });
+
+  it("sends Shorts as movies of 40 minutes or less, and no limits as null", () => {
+    expect(searchPayload({ ...DEFAULT_FILTERS, kind: "short" }, today)).toMatchObject({
+      media_type: "movie",
+      max_runtime_min: 40,
+    });
+    const open = searchPayload({ ...DEFAULT_FILTERS, runtime: null, since: "" }, today);
+    expect(open).toMatchObject({ max_runtime_min: null, min_imdb_rating: null, released_since: null });
   });
 });

@@ -970,3 +970,42 @@ async def test_find_titles_tags_seen_titles_and_lists_them_after_new_ones():
     ]
     plain = await toolbox.find_titles("movie", [4], ["netflix"])
     assert [r["title"] for r in plain["results"]] == ["Seen one", "New one"]
+
+
+def test_chat_starts_from_the_page_filters():
+    runner = FakeRunner([event(tool_output=RESULT), event(text="Paddington 2")])
+    c, _ = client(runner=runner)
+    c.put("/api/profile", json=PROFILE)
+    filters = {"media_type": "tv", "genres": ["Animation"], "max_runtime_min": None}
+    body = c.post("/api/chat", json={"message": "christmas", "filters": filters}).json()
+    assert runner.state_deltas[0]["filters"] == "media_type: tv; genres: ['Animation']"
+    assert body["from_filters"] is False
+    c.post("/api/chat", json={"message": "christmas"})
+    assert runner.state_deltas[1]["filters"] == ""
+
+
+def test_chat_that_searched_nothing_shows_the_filter_picks():
+    runner = FakeRunner([event(text="Movies or series?")])
+    c, toolbox = client(runner=runner)
+    c.put("/api/profile", json=PROFILE)
+    filters = {"media_type": "tv", "max_runtime_min": None}
+    body = c.post(
+        "/api/chat", json={"message": "christmas", "filters": filters, "watching": [1]}
+    ).json()
+    assert body["from_filters"] is True
+    assert body["results"]["results"][0]["title"] == "Paddington 2"
+    call = toolbox.calls[-1]
+    assert call["media_type"] == "tv" and call["max_runtime_min"] is None
+    assert call["children_ages"] == [6]
+    # The filter picks are part of the question: they do not count as a search.
+    assert c.post("/api/search", json={}).json()["quota"]["used"] == 1
+
+
+def test_chat_search_that_found_nothing_stays_empty():
+    empty = {"regions": ["SE"], "results": [], "near_misses": []}
+    runner = FakeRunner([event(tool_output=empty), event(text="Nothing fits.")])
+    c, toolbox = client(runner=runner)
+    c.put("/api/profile", json=PROFILE)
+    body = c.post("/api/chat", json={"message": "x", "filters": {"media_type": "movie"}}).json()
+    assert body["from_filters"] is False and body["results"]["results"] == []
+    assert toolbox.calls == []

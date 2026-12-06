@@ -95,7 +95,9 @@ Deploying your own instance to Cloud Run and Firebase Hosting is covered step by
 | Daily quota per family | 150 searches | 40 turns |
 
 Both return the same card shape, so the web app renders results the same way. In chat the cards
-follow the answer: titles the reply names come first, in its order.
+follow the answer: titles the reply names come first, in its order. The page shows the cards and
+not the reply's text. A question starts from the filters set on the page, and a turn that searched
+nothing shows the picks those filters find.
 
 ### From a request to a shortlist
 

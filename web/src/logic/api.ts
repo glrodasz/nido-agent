@@ -83,8 +83,9 @@ export const api = {
   search: (filters: SearchFilters) => call<SearchResult>("POST", "/search", filters),
   /** Today's picks for the whole family: built once a day on the server, cached after. */
   daily: () => call<SearchResult>("GET", "/daily"),
-  chat: (message: string, sessionId: string | null, watching?: number[]) =>
-    call<ChatReply>("POST", "/chat", { message, session_id: sessionId, watching }, CHAT_TIMEOUT_MS),
+  /** One question to Nido. `filters` are the page's filters: the question starts from them. */
+  chat: (message: string, sessionId: string | null, watching?: number[], filters?: SearchFilters) =>
+    call<ChatReply>("POST", "/chat", { message, session_id: sessionId, watching, filters }, CHAT_TIMEOUT_MS),
   /** 👍/👎 on one Ask Nido answer; null takes it back. */
   feedback: (logId: string, rating: "up" | "down" | null, comment?: string) =>
     call<{ rating: string | null }>("POST", "/chat/feedback", { log_id: logId, rating, comment }),

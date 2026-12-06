@@ -41,7 +41,10 @@ so the cap also holds under `adk web`. [`FallbackGemini`](../src/nido/agent/mode
 briefly and then switches to the fallback model on 429 and 5xx answers, which the free tier
 returns under load. Only tool output becomes a card: `chat_cards` reorders the shortlist by the
 titles the reply names, and a title the reply names from an earlier search in the same chat still
-gets its card.
+gets its card. The page shows only the cards, so the reply's text is kept for the quality log
+alone. The Find page sends its filters with each question (`ChatRequest.filters`): the model
+starts from them, and when a turn searched nothing the server runs `find` with them, so a question
+always comes back with cards.
 
 ## From a request to a ranked shortlist
 

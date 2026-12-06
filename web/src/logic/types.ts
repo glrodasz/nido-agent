@@ -96,6 +96,8 @@ export interface ChatReply {
   log_id: string;
   reply: string;
   results: SearchResult | null;
+  // True when the question found nothing of its own and the cards are the page filters' picks.
+  from_filters?: boolean;
   note: string | null;
   // The family's Ask Nido questions today.
   quota: Quota;

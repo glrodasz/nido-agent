@@ -10,10 +10,8 @@ import {
   newestFirst,
   RANGE_STOPS,
   rangeLabel,
-  releasedSince,
   SCORE_STOPS,
   scoreTick,
-  searchKind,
   seenLast,
   watchingAges,
   withKind,
@@ -33,12 +31,13 @@ import { Fragment } from "preact";
 import { fmt, genreLabel, plural, t } from "../i18n";
 import AnswerFeedback from "./AnswerFeedback";
 import Icon from "./Icon";
-import Markdown from "./Markdown";
 import Spinner from "./Spinner";
 import RangeSlider from "./RangeSlider";
 import StopSlider from "./StopSlider";
+import SkeletonCard from "./SkeletonCard";
 import TitleCard from "./TitleCard";
 import {
+  applicable,
   cycleGenre,
   type Filters,
   type GenreState,
@@ -47,6 +46,7 @@ import {
   profileFilters,
   type QuickChip,
   quickChips,
+  searchPayload,
 } from "../logic/quick";
 
 interface Props {
@@ -58,14 +58,25 @@ interface Props {
   onMark: (result: TitleResult, change: MarkChange) => Promise<void>;
 }
 
-interface Turn {
-  role: "you" | "nido";
-  text: string;
-  // Nido's turn that says the question failed; it offers to ask the same question again.
-  failed?: boolean;
-  // The answer's entry in the quality log, which 👍/👎 rate.
-  logId?: string;
+/** A question Nido could not answer: said where the cards would be, with a way to ask again. */
+interface FailedAsk {
+  question: string;
+  problem: string;
 }
+
+/** What the cards answer when they came from Ask Nido. */
+interface Answer {
+  question: string;
+  // The answer's entry in the quality log, which 👍/👎 rate.
+  logId: string;
+  // True when the question found nothing of its own and the cards are the filters' picks.
+  fromFilters: boolean;
+  // The server's word that the search stopped early.
+  note: string | null;
+}
+
+// Cards drawn while picks load: enough to fill the screen, few enough to read as "loading".
+const SKELETON_CARDS = 3;
 
 // Below these, the ask panel says how much of today's quota the family has left.
 const LOW_QUOTA = { chat: 5, search: 10 };
@@ -114,13 +125,6 @@ function loadSeenLast(): boolean {
   }
 }
 
-/** The picked genres that exist for the chosen type: a genre picked for movies stays picked
- * when switching to series, but only filters the type that has it. */
-const applicable = (f: Filters, genres: string[] = f.genres) => {
-  const offered = genresFor(f.kind === "tv" ? "tv" : "movie");
-  return genres.filter((g) => offered.includes(g));
-};
-
 const genreStateText = (state: GenreState) =>
   ({ off: t.finder.genreAny, include: t.finder.genreIncluded, exclude: t.finder.genreExcluded })[state];
 
@@ -139,24 +143,26 @@ export default function Finder({
   const { kind, runtime, minRuntime, minImdb, since } = filters;
   const set = (patch: Partial<Filters>) => setFilters({ ...filters, ...patch });
   const [message, setMessage] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
   const [results, setResults] = useState<SearchResult | null>(null);
-  // The question the cards answer when they came from Ask Nido; null for the filters.
-  const [answering, setAnswering] = useState<string | null>(null);
+  // Set when the cards came from Ask Nido; null for the filters and today's picks.
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const answering = answer?.question ?? null;
+  // The question on its way to Nido, named beside the loading cards.
+  const [asking, setAsking] = useState<string | null>(null);
+  const [failedAsk, setFailedAsk] = useState<FailedAsk | null>(null);
   // True while the cards are today's picks, before the family searched or asked anything.
   const [today, setToday] = useState(false);
   const [todayLoading, setTodayLoading] = useState(false);
   // Set once the family searches or asks, so today's picks arriving late do not replace them.
   const acted = useRef(false);
   const [busy, setBusy] = useState<"search" | "chat" | null>(null);
-  // The quick filter whose search is running, so that chip is the one that spins.
-  const [quickBusy, setQuickBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The family's use of today's quotas, as the last answers reported it.
   const [quota, setQuota] = useState<{ chat?: Quota; search?: Quota }>({});
   const session = useRef<string | null>(null);
   const askInput = useRef<HTMLInputElement>(null);
-  const turnsList = useRef<HTMLOListElement>(null);
+  const loadingLine = useRef<HTMLParagraphElement>(null);
+  const picksList = useRef<HTMLDivElement>(null);
   const [sinkSeen, setSinkSeen] = useState(loadSeenLast);
   // Who is watching: one child by position in the profile, or the whole family (null).
   const [watching, setWatching] = useState<number | null>(null);
@@ -203,7 +209,7 @@ export default function Finder({
     setResults(found);
     setToday(true);
     setJudgedFor(null);
-    setAnswering(null);
+    setAnswer(null);
   }
 
   function chooseOrder(next: Order) {
@@ -232,6 +238,7 @@ export default function Finder({
   ): Promise<T | undefined> {
     setBusy(kind);
     setError(null);
+    setFailedAsk(null);
     try {
       return await work();
     } catch (err) {
@@ -247,21 +254,8 @@ export default function Finder({
 
   async function search(e?: Event, f: Filters = filters, who: number | null = watching) {
     e?.preventDefault();
-    const { media_type, max_runtime_min, min_runtime_min } = searchKind(f.kind, f.runtime, f.minRuntime);
     const found = await run("search", () =>
-      api.search({
-        // Both limits are always sent, null for "any", so the sliders win over the profile's
-        // defaults they started from.
-        media_type,
-        max_runtime_min: max_runtime_min ?? null,
-        min_runtime_min,
-        genres: applicable(f).length ? applicable(f) : undefined,
-        exclude_genres: applicable(f, f.excludeGenres).length ? applicable(f, f.excludeGenres) : undefined,
-        match_all_genres: f.matchAll && applicable(f).length > 1 ? true : undefined,
-        min_imdb_rating: f.minImdb > SCORE_STOPS[0] ? f.minImdb : null,
-        released_since: releasedSince(f.since ? Number(f.since) : null),
-        watching: who === null ? undefined : [who],
-      }),
+      api.search({ ...searchPayload(f), watching: who === null ? undefined : [who] }),
     );
     if (found) {
       acted.current = true;
@@ -269,31 +263,21 @@ export default function Finder({
       setQuota((q) => ({ ...q, search: found.quota }));
       setResults(found);
       setJudgedFor(who);
-      setAnswering(null);
+      setAnswer(null);
     }
   }
 
-  async function quick(label: string, toggle: (f: Filters) => Filters) {
+  async function quick(toggle: (f: Filters) => Filters) {
     const next = toggle(filters);
     setFilters(next);
-    setQuickBusy(label);
-    try {
-      await search(undefined, next);
-    } finally {
-      setQuickBusy(null);
-    }
+    await search(undefined, next);
   }
 
   // Back to the defaults. Picks the filters found are redone with them; Ask Nido's cards stay.
-  async function clear(control: string) {
+  async function clear() {
     setFilters(base);
     if (!results || answering !== null || today) return;
-    setQuickBusy(control);
-    try {
-      await search(undefined, base);
-    } finally {
-      setQuickBusy(null);
-    }
+    await search(undefined, base);
   }
 
   // Picks the filters found are redone for whoever watches now; Ask Nido's cards stay, and the
@@ -303,52 +287,64 @@ export default function Finder({
     setWatching(who);
     // Today's picks are for the whole family and stay; Ask Nido's cards stay too.
     if (!results || answering !== null || today) return;
-    setQuickBusy(`who:${who ?? "all"}`);
-    try {
-      await search(undefined, filters, who);
-    } finally {
-      setQuickBusy(null);
-    }
+    await search(undefined, filters, who);
   }
 
-  // The new question and its loading turn come into view, even with the chips above them on a phone.
+  // Every search loads where its cards will be, so that is what comes into view: on a phone the
+  // chips and the filters can fill the screen above it.
   useEffect(() => {
-    if (busy === "chat") turnsList.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (busy !== null) loadingLine.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [busy]);
+
+  // Changing the order often keeps the same card on top (the newest is often the best match too),
+  // so the list blinks to show the press did something.
+  const reordered = useRef(false);
+  useEffect(() => {
+    if (!reordered.current) {
+      reordered.current = true;
+      return;
+    }
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    picksList.current?.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 250, easing: "ease-out" });
+  }, [order, sinkSeen]);
 
   function pressChip(chip: QuickChip) {
     if (chip.kind === "ask") void chat(undefined, chip.question);
-    else void quick(chip.id, chip.toggle);
+    else void quick(chip.toggle);
   }
 
   async function chat(e?: Event, text = message) {
     e?.preventDefault();
     const ask = text.trim();
     if (!ask || busy !== null) return;
-    // A new question replaces the last exchange, so on a phone the question and its loading turn
-    // are what shows under the box, not the previous answer. The server keeps the conversation.
-    setTurns([{ role: "you", text: ask }]);
+    setAsking(ask);
     setMessage("");
     askInput.current?.blur();
     const asked = watching;
+    // The question and the filters are one search: Nido starts from what the filters say.
     const reply = await run(
       "chat",
-      () => api.chat(ask, session.current, asked === null ? undefined : [asked]),
-      (problem) => setTurns((t) => [...t, { role: "nido", text: problem, failed: true }]),
+      () => api.chat(ask, session.current, asked === null ? undefined : [asked], searchPayload(filters)),
+      (problem) => setFailedAsk({ question: ask, problem }),
     );
     if (!reply) return;
     session.current = reply.session_id;
     setQuota((q) => ({ ...q, chat: reply.quota }));
-    const text2 = [reply.reply, reply.note].filter(Boolean).join("\n\n");
-    if (text2) setTurns((t) => [...t, { role: "nido", text: text2, logId: reply.log_id }]);
-    else if (!reply.results) setTurns((prev) => [...prev, { role: "nido", text: t.finder.noAnswer, failed: true }]);
-    if (reply.results) {
-      acted.current = true;
-      setToday(false);
-      setResults(reply.results);
-      setJudgedFor(asked);
-      setAnswering(ask);
+    // The answer is its cards. Nido's words are not shown, so an answer without cards failed.
+    if (!reply.results) {
+      setFailedAsk({ question: ask, problem: t.finder.noAnswer });
+      return;
     }
+    acted.current = true;
+    setToday(false);
+    setResults(reply.results);
+    setJudgedFor(asked);
+    setAnswer({
+      question: ask,
+      logId: reply.log_id,
+      fromFilters: reply.from_filters ?? false,
+      note: reply.note,
+    });
   }
 
   const chips = useMemo(
@@ -371,6 +367,8 @@ export default function Finder({
     return { picks: ordered, sunk: sinkSeen ? ranked.filter(isSeen).length : 0 };
   }, [results, sinkSeen, order]);
   const anySeen = picks.some(isSeen);
+  // What is loading where the cards go: a question, a filter search, or the first load of today's picks.
+  const loading = busy ?? (!results && todayLoading ? "today" : null);
   const firstSunk = picks.length - sunk;
   const left = (k: QuotaKind) => {
     const q = quota[k];
@@ -398,18 +396,15 @@ export default function Finder({
             </span>
             <div class="segmented segmented-small" role="group" aria-labelledby="watching-label">
               {[null, ...profile.children_ages.map((_, i) => i)].map((who) => {
-                const id = `who:${who ?? "all"}`;
                 return (
                   <button
-                    key={id}
+                    key={who ?? "all"}
                     type="button"
                     aria-pressed={watching === who}
                     class={watching === who ? "active" : ""}
                     disabled={busy !== null}
-                    aria-busy={quickBusy === id}
                     onClick={() => chooseWatching(who)}
                   >
-                    {quickBusy === id && <Spinner />}
                     {who === null ? t.finder.wholeFamily : childLabel(profile, who)}
                   </button>
                 );
@@ -429,7 +424,7 @@ export default function Finder({
                   ? t.finder.waitAnswer
                   : noAsksLeft
                     ? t.finder.noAsksLeft
-                    : turns.length
+                    : answering !== null
                       ? t.finder.followUp
                       : t.finder.placeholder
               }
@@ -487,73 +482,21 @@ export default function Finder({
                 class={on ? "chip-btn chip-on" : c.kind === "ask" ? "chip-btn chip-ask" : "chip-btn"}
                 aria-pressed={c.kind === "filter" ? on : undefined}
                 disabled={busy !== null}
-                aria-busy={quickBusy === c.id}
                 title={c.kind === "ask" ? fmt(t.finder.askChipTitle, { question: c.question }) : undefined}
                 onClick={() => pressChip(c)}
               >
-                {quickBusy === c.id ? <Spinner /> : c.kind === "ask" && <Icon name={c.icon} />}
+                {c.kind === "ask" && <Icon name={c.icon} />}
                 {c.label}
               </button>
             );
           })}
-          {/* Stays while its search runs, so the spinner has somewhere to be. */}
-          {(!isDefault(filters, base) || quickBusy === "clear") && (
-            <button
-              type="button"
-              class="chip-clear"
-              disabled={busy !== null}
-              aria-busy={quickBusy === "clear"}
-              onClick={() => clear("clear")}
-            >
-              {quickBusy === "clear" ? <Spinner /> : <Icon name="x" />}
+          {!isDefault(filters, base) && (
+            <button type="button" class="chip-clear" disabled={busy !== null} onClick={clear}>
+              <Icon name="x" />
               {t.finder.clearFilters}
             </button>
           )}
         </div>
-        {turns.length > 0 && (
-          <ol class="turns" aria-live="polite" ref={turnsList}>
-            {turns.map((turn, i) => (
-              <li key={i} class={`turn turn-${turn.role}${turn.failed ? " turn-error" : ""}`}>
-                <span class="sr-only">{turn.role === "you" ? t.finder.you : t.finder.nido}</span>
-                {turn.role === "you" ? (
-                  <p>{turn.text}</p>
-                ) : turn.failed ? (
-                  <div class="turn-failed" role="alert">
-                    <span class="turn-who">{t.finder.couldNotAnswer}</span>
-                    <p>{turn.text}</p>
-                    {!noAsksLeft && (
-                      <button
-                        type="button"
-                        class="btn btn-small"
-                        disabled={busy !== null}
-                        onClick={() => chat(undefined, turns[0].text)}
-                      >
-                        <Icon name="refresh" />
-                        {t.finder.tryAgain}
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    <span class="turn-who" aria-hidden="true">
-                      Nido
-                    </span>
-                    <Markdown text={turn.text} />
-                    {turn.logId && <AnswerFeedback key={turn.logId} logId={turn.logId} />}
-                  </>
-                )}
-              </li>
-            ))}
-            {busy === "chat" && (
-              <li class="turn turn-nido">
-                <p class="loading loading-inline">
-                  <Spinner />
-                  {t.finder.thinking}
-                </p>
-              </li>
-            )}
-          </ol>
-        )}
       </section>
 
       <details class="more-filters" open={!config.chat_enabled}>
@@ -663,32 +606,13 @@ export default function Finder({
             )}
           </fieldset>
           <div class="filters-actions">
-            {(!isDefault(filters, base) || quickBusy === "clear-more") && (
-              <button
-                class="btn"
-                type="button"
-                disabled={busy !== null}
-                aria-busy={quickBusy === "clear-more"}
-                onClick={() => clear("clear-more")}
-              >
-                {quickBusy === "clear-more" && <Spinner />}
+            {!isDefault(filters, base) && (
+              <button class="btn" type="button" disabled={busy !== null} onClick={clear}>
                 {t.finder.clearFilters}
               </button>
             )}
-            <button
-              class="btn btn-primary"
-              type="submit"
-              disabled={busy !== null}
-              aria-busy={busy === "search" && quickBusy === null}
-            >
-              {busy === "search" && quickBusy === null ? (
-                <>
-                  <Spinner />
-                  {t.finder.searching}
-                </>
-              ) : (
-                t.finder.showPicks
-              )}
+            <button class="btn btn-primary" type="submit" disabled={busy !== null}>
+              {t.finder.showPicks}
             </button>
           </div>
         </form>
@@ -700,21 +624,46 @@ export default function Finder({
         </p>
       )}
 
-      {!results && todayLoading && (
+      {failedAsk && (
+        <div class="ask-failed" role="alert">
+          <strong>{t.finder.couldNotAnswer}</strong>
+          <p>{failedAsk.problem}</p>
+          {!noAsksLeft && (
+            <button
+              type="button"
+              class="btn btn-small"
+              disabled={busy !== null}
+              onClick={() => chat(undefined, failedAsk.question)}
+            >
+              <Icon name="refresh" />
+              {t.finder.tryAgain}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Every search loads here, where its cards will be: one spinner, and the shape of the cards. */}
+      {loading && (
         <section class="results" aria-labelledby="picks-title" aria-busy="true">
           <header class="results-head">
-            <h2 id="picks-title">{t.finder.today}</h2>
+            <h2 id="picks-title">{loading === "today" ? t.finder.today : t.finder.picks}</h2>
           </header>
-          <p class="loading" role="status">
+          <p class="results-for results-loading muted" role="status" ref={loadingLine}>
             <Spinner />
-            {t.finder.loadingToday}
+            {loading === "today"
+              ? t.finder.loadingToday
+              : loading === "chat" && asking
+                ? fmt(t.finder.askingFor, { question: asking })
+                : t.finder.searching}
           </p>
+          {Array.from({ length: SKELETON_CARDS }, (_, i) => (
+            <SkeletonCard key={i} />
+          ))}
         </section>
       )}
 
-      {/* While Nido answers, the last picks step aside: the answer brings its own. */}
-      {results && busy !== "chat" && (
-        <section class="results" aria-labelledby="picks-title" aria-busy={busy !== null}>
+      {results && !loading && (
+        <section class="results" aria-labelledby="picks-title">
           <header class="results-head">
             <h2 id="picks-title">
               {today ? t.finder.today : results.results.length > 0 ? t.finder.picks : t.finder.closest}
@@ -757,12 +706,16 @@ export default function Finder({
               {t.finder.todayHint}
             </p>
           )}
-          {answering && (
-            <p class="results-for muted">
-              <Icon name="search" />
-              {fmt(t.finder.answering, { question: answering })}
-            </p>
+          {answer && (
+            <div class="results-answer">
+              <p class="results-for muted">
+                <Icon name="search" />
+                {fmt(answer.fromFilters ? t.finder.fromFilters : t.finder.answering, { question: answer.question })}
+              </p>
+              <AnswerFeedback key={answer.logId} logId={answer.logId} />
+            </div>
           )}
+          {answer?.note && <p class="notice notice-warn">{answer.note}</p>}
           {results.results.length === 0 && (
             <p class="notice">
               {nearMisses.length > 0
@@ -770,6 +723,7 @@ export default function Finder({
                 : t.finder.emptyNotice}
             </p>
           )}
+          <div class="results-list" ref={picksList}>
           {picks.map((r, i) => (
             <Fragment key={`${r.media_type}:${r.tmdb_id}`}>
               {sunk > 0 && i === firstSunk && (
@@ -788,6 +742,7 @@ export default function Finder({
               />
             </Fragment>
           ))}
+          </div>
           <p class="attribution muted">{config.attribution}</p>
         </section>
       )}
