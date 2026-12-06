@@ -49,26 +49,28 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
     );
   };
 
-  // What only some titles can do waits in the open card.
+  // What only some titles can do waits in the open card. A hidden title's card already offers
+  // "Suggest again" in its own note, so the footer does not repeat it.
   const cardActions = (reason: HiddenReason, m: TitleMark) => {
     const id = `always:${m.key}`;
+    const banned = reason === "always" || reason === "age";
     return (
       <>
         {reason === "age" && (
           <button
             type="button"
-            class="btn btn-small"
+            class="key key-small"
             aria-busy={pending === id}
             disabled={busy}
             onClick={() =>
               track(id, () => onMark(info(fromMark(m)), { ban: { scope: "always" } }))
             }
           >
-            {pending === id && <Spinner />}
+            {pending === id ? <Spinner /> : <Icon name="eye-off" />}
             {t.hidden.hideAlways}
           </button>
         )}
-        {undo(reason, m)}
+        {banned ? null : undo(reason, m)}
       </>
     );
   };
