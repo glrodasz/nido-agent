@@ -254,9 +254,17 @@ export default function Watchlist({
   const watched = items.filter((i) => i.watched);
   return (
     <div class="lists">
+      {toWatch.length > 0 && (
+        <>
+          <h2 class="section-title section-title-icon">
+            <Icon name="bookmark" /> {t.watchlist.toWatch}
+          </h2>
+          {list(toWatch)}
+        </>
+      )}
       {onRepeat.length > 0 && (
         <section class="on-repeat">
-          <h2 class="section-title">
+          <h2 class="section-title section-title-icon">
             <Icon name="repeat" /> {t.watchlist.onRepeat}
           </h2>
           <p class="muted">{t.watchlist.onRepeatBody}</p>
@@ -281,15 +289,11 @@ export default function Watchlist({
           </ul>
         </section>
       )}
-      {toWatch.length > 0 && (
-        <>
-          <h2 class="section-title">{t.watchlist.toWatch}</h2>
-          {list(toWatch)}
-        </>
-      )}
       {watched.length > 0 && (
         <>
-          <h2 class="section-title">{t.watchlist.watchedList}</h2>
+          <h2 class="section-title section-title-icon">
+            <Icon name="eye" /> {t.watchlist.watchedList}
+          </h2>
           {list(watched)}
         </>
       )}
