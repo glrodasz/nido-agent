@@ -1448,7 +1448,8 @@ input.stop-fill-above {
 }
 
 .poster-empty.small,
-.wl-item img {
+.wl-item img,
+.title-summary img {
   width: 46px;
   height: 69px;
   border-radius: 6px;
@@ -2047,6 +2048,31 @@ a.imdb:hover {
 
 .confirm-dialog-content p {
   margin: 0;
+}
+
+/* What a dialog asks about: a title's row-sized poster beside its year, length, score and pills. */
+.title-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0.9rem 0;
+}
+
+.title-summary-text {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.title-summary .skeleton-line {
+  height: 1.2rem;
+}
+
+.title-summary .why-pills {
+  display: flex;
+  margin: 0.1rem 0 0;
 }
 
 .confirm-dialog-actions {
