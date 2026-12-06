@@ -240,6 +240,8 @@ const en = {
     likeQuestion: "Suggest titles similar to {title} that we haven't seen yet.",
   },
   card: {
+    scrollBack: "Earlier in the row",
+    scrollForward: "More in the row",
     series: "Series",
     movie: "Movie",
     minutes: "{n} min",

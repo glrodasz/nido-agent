@@ -3865,7 +3865,91 @@ a.imdb:hover {
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x proximity;
+  /* Snap to the padded edge, so the row rests at its very start. */
+  scroll-padding-inline: 0.25rem;
   overscroll-behavior-x: contain;
+}
+
+.scroll-row:has(> .related-strip) {
+  /* The strip's top padding plus half a 156px poster. */
+  --scroll-row-arrow-top: calc(0.25rem + 78px);
+}
+
+/* Every horizontal row of posters (ScrollRow): arrows and dragging with a mouse, swipe on touch. */
+.scroll-row {
+  position: relative;
+  /* Inside a grid or flex parent the row must shrink to it, or nothing would scroll. */
+  min-width: 0;
+}
+
+.scroll-row-arrow {
+  display: none;
+  position: absolute;
+  /* Level with the middle of the posters, not of the names under them. */
+  top: var(--scroll-row-arrow-top, 50%);
+  z-index: 1;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.scroll-row-arrow:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.scroll-row-back {
+  left: -0.5rem;
+}
+
+.scroll-row-forward {
+  right: -0.5rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .scroll-row-arrow {
+    display: grid;
+  }
+
+  /* The arrows and the drag say it scrolls; the bar would only add a line under the names. */
+  .scroll-row > .drag-scroll {
+    scrollbar-width: none;
+  }
+
+  .scroll-row > .drag-scroll::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* The part the mouse drags (attachDragScroll). */
+@media (hover: hover) and (pointer: fine) {
+  .drag-scroll.can-drag {
+    cursor: grab;
+    user-select: none;
+  }
+
+  .drag-scroll.can-drag button:not(:disabled),
+  .drag-scroll.can-drag a {
+    cursor: grab;
+  }
+}
+
+.drag-scroll.is-dragging {
+  /* Follow the hand exactly; snapping comes back on release. */
+  scroll-snap-type: none;
+}
+
+.drag-scroll.is-dragging,
+.drag-scroll.is-dragging * {
+  cursor: grabbing !important;
 }
 
 .related-item {

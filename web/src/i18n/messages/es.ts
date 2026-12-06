@@ -241,6 +241,8 @@ const es: Messages = {
     likeQuestion: "Sugiere títulos parecidos a {title} que todavía no hayamos visto.",
   },
   card: {
+    scrollBack: "Ver las anteriores",
+    scrollForward: "Ver más",
     series: "Serie",
     movie: "Película",
     minutes: "{n} min",
