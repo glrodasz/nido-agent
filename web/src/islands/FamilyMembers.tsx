@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { fmt, intlLocale, locale, t } from "../i18n";
 import { localizePath } from "../i18n/locale";
 import { api } from "../logic/api";
+import { avatarDataUri } from "../logic/avatar";
 import type { Family, FamilyMember } from "../logic/types";
 import Icon from "./Icon";
 import Spinner from "./Spinner";
@@ -87,9 +88,7 @@ export default function FamilyMembers({ onLeft }: Props) {
         <ul class="members">
           {family.members.map((m) => (
             <li key={m.uid} class="member">
-              <span class="member-avatar" aria-hidden="true">
-                {(m.email ?? "?").charAt(0).toUpperCase()}
-              </span>
+              <img class="member-avatar" src={avatarDataUri(m.uid)} alt="" width="36" height="36" />
               <span class="member-text">
                 <strong>{m.email ?? t.members.unknown}</strong>
                 <span class="muted">
