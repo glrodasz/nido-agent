@@ -13,6 +13,7 @@ interface Props {
 /**
  * A row of posters that scrolls sideways, the same wherever one shows. With a mouse: an arrow
  * at each edge that has more to show (a page per press) and dragging the row; no scrollbar.
+ * On every screen the posters fade out at an edge that cuts them, so the cut is soft.
  * On touch screens: the plain swipe, no arrows. Keyboard users move through the posters
  * themselves, so the arrows stay out of the tab order.
  */
@@ -57,7 +58,9 @@ export default function ScrollRow({ class: listClass, children }: Props) {
   };
 
   return (
-    <div class="scroll-row">
+    <div
+      class={`scroll-row${more.back ? " scroll-row-more-back" : ""}${more.forward ? " scroll-row-more-forward" : ""}`}
+    >
       <ol ref={list} class={`${listClass} drag-scroll`}>
         {children}
       </ol>

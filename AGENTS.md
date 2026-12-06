@@ -59,6 +59,7 @@ shared classes named here instead of writing new look-alikes.
   a bare scrolling list. With a mouse it shows an arrow at each edge that has more (a page per
   press, none at the end it has reached), drags with a grab cursor (a drag never opens the
   poster under it) and hides its scrollbar. Touch screens keep the plain swipe, without arrows.
+  On every screen the posters fade out at an edge that cuts them; never a hard cut.
 - **Section headings carry an icon** (`.section-title` with `.section-title-icon`).
 - **Phones (≤560px):** beside the poster only the title, meta and synopsis; the rest of the
   card (`.card-rest`) spans the full width under the poster. Marks are wide buttons with the

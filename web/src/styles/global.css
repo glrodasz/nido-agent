@@ -3882,6 +3882,29 @@ a.imdb:hover {
   min-width: 0;
 }
 
+/* Where the row cuts a poster it fades out instead of ending in a hard edge. A mask, not a
+   painted gradient, so it works over the card, the dialog and both themes. */
+.scroll-row > .drag-scroll {
+  --scroll-row-fade: 3rem;
+  --scroll-row-fade-back: 0px;
+  --scroll-row-fade-forward: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--scroll-row-fade-back),
+    #000 calc(100% - var(--scroll-row-fade-forward)),
+    transparent
+  );
+}
+
+.scroll-row-more-back > .drag-scroll {
+  --scroll-row-fade-back: var(--scroll-row-fade);
+}
+
+.scroll-row-more-forward > .drag-scroll {
+  --scroll-row-fade-forward: var(--scroll-row-fade);
+}
+
 .scroll-row-arrow {
   display: none;
   position: absolute;
