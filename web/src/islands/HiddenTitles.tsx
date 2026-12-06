@@ -22,7 +22,8 @@ const GROUP_ICON: Record<HiddenReason, IconName> = {
 };
 
 /** Every title the family told Nido not to suggest or marked as not liked, grouped by why, and
- * the age bans that have lifted. Each row opens the title's full card. */
+ * the age bans that have lifted. Like the Watchlist, the list sits on the page with no panel around
+ * it: each title is its own card, and that card is what grows when it opens. */
 export default function HiddenTitles({ marks, onMark, profile, savedKeys, onToggleSave }: Props) {
   const [pending, track] = usePending();
   const row = useTitleRows({ marks, onMark, profile, savedKeys, onToggleSave });
@@ -102,7 +103,7 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
   };
 
   return (
-    <section class="panel hidden-titles">
+    <section class="hidden-titles">
       <h2 class="section-title section-title-icon">
         <Icon name="eye-off" /> {t.hidden.title}
       </h2>

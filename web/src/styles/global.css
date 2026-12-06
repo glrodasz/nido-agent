@@ -1734,13 +1734,6 @@ a.imdb:hover {
   margin: 0;
 }
 
-.hidden-titles .wl-item {
-  border: 0;
-  box-shadow: none;
-  padding: 0.5rem 0;
-  background: none;
-}
-
 .wl-text {
   display: grid;
   margin-right: auto;
@@ -2012,14 +2005,12 @@ a.imdb:hover {
 }
 
 .hidden-titles {
-  margin-top: 1rem;
+  margin-top: 1.75rem;
 }
 
 /* Why Nido leaves a title out: one heading per reason, and a pill for what differs per row. */
 .hidden-group + .hidden-group {
-  margin-top: 0.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
+  margin-top: 1.25rem;
 }
 
 .hidden-group .watchlist {
@@ -2030,7 +2021,7 @@ a.imdb:hover {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  margin: 0 0 0.35rem;
+  margin: 0 0 0.5rem;
   font-family: inherit;
   font-size: 0.95rem;
   font-weight: 700;
@@ -2087,11 +2078,6 @@ a.imdb:hover {
     display: flex;
     margin: 0.2rem 0 0;
   }
-
-  .hidden-titles .wl-item {
-    gap: 0.4rem 0.5rem;
-  }
-
 }
 
 .icon {
