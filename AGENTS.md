@@ -62,6 +62,9 @@ shared classes named here instead of writing new look-alikes.
 - **Take-back actions are quiet links** (`.link.link-quiet`), never a boxed button: remove a
   title, remove or leave a member, suggest again, cancel.
 - **Destructive actions use `.btn-danger`** (red outline with an icon, like Sign out).
+- **On a title card the destructive action is a red link** (`.link.link-danger`) in the card's
+  bottom right corner: "Don't suggest" sits there, not among the marks, so on wide screens the
+  marks fit in one row.
 - **Secondary add buttons** are `.btn.btn-small.btn-with-icon` with the plus icon.
 - **Never two controls that do the same thing** on one screen. Labels are short, with an icon.
 - **Chips never contain a checkbox**; the chip's own state shows the selection.

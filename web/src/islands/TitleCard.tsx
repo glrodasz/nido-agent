@@ -19,7 +19,7 @@ import Icon from "./Icon";
 import MediaViewer, { type Media } from "./MediaViewer";
 import RelatedTitles from "./RelatedTitles";
 import Spinner from "./Spinner";
-import TitleMarks from "./TitleMarks";
+import TitleMarks, { BanChoice, canAgeBan } from "./TitleMarks";
 
 interface Props {
   result: TitleResult;
@@ -68,6 +68,9 @@ export default function TitleCard({
   const [posterFailed, setPosterFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [media, setMedia] = useState<Media | null>(null);
+  // Choosing how long "Don't suggest" lasts; the link is hidden once the title is.
+  const [choosingBan, setChoosingBan] = useState(false);
+  const banned = Boolean(mark?.ban && mark.ban_active);
   const trailer = trailerFor(result.trailers, locale);
   const headingId = useId();
   const sorted = sortOffers(result.where_to_watch, services);
@@ -218,12 +221,7 @@ export default function TitleCard({
           {verdictWhy.length > 0 && <span class="verdict-why"> · {verdictWhy.join(" · ")}</span>}
         </p>
 
-        <TitleMarks
-          mark={mark}
-          youngest={youngest}
-          baselineAge={result.age_baseline_min ?? null}
-          onMark={onMark}
-        />
+        <TitleMarks mark={mark} onMark={onMark} />
 
         <RelatedTitles
           result={result}
@@ -234,6 +232,7 @@ export default function TitleCard({
           watchingYoungest={watchingYoungest}
         />
 
+        <div class="card-end">
         <details class="more">
           <summary>
             <Icon name="chevron-down" />
@@ -324,6 +323,35 @@ export default function TitleCard({
           </section>
           </div>
         </details>
+        {/* The one way to take a title out of Nido's suggestions: a red link in the card's
+            bottom corner, away from the marks. */}
+        {!banned && (
+          <button
+            type="button"
+            class="link link-danger dont-suggest"
+            aria-expanded={choosingBan}
+            onClick={() => setChoosingBan(!choosingBan)}
+          >
+            <Icon name="eye-off" />
+            {canAgeBan(youngest) ? (
+              <>
+                <span class="dont-short">{t.marks.dontSuggest}</span>
+                <span class="dont-long">{t.marks.dontSuggestLong}</span>
+              </>
+            ) : (
+              t.marks.dontSuggest
+            )}
+          </button>
+        )}
+        </div>
+        {choosingBan && !banned && (
+          <BanChoice
+            youngest={youngest}
+            baselineAge={result.age_baseline_min ?? null}
+            onMark={onMark}
+            onDone={() => setChoosingBan(false)}
+          />
+        )}
         {footer && <div class="card-foot">{footer}</div>}
       </div>
       {media && <MediaViewer media={media} title={result.title} onClose={() => setMedia(null)} />}

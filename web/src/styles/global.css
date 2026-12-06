@@ -415,6 +415,20 @@ h4 {
   text-decoration: underline;
 }
 
+/* A destructive action that is not the screen's main one: red text, no box. */
+.link-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--error);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.link-danger:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
 .link-quiet {
   color: var(--muted);
   font-size: 0.875rem;
@@ -1957,12 +1971,6 @@ a.imdb:hover {
     min-width: 0;
     padding: 0 0.75rem;
     font-size: 0.82rem;
-  }
-
-  /* "Don't suggest" opens a choice of its own, so it gets a full row. */
-  .mark-row > .mark:last-child {
-    grid-column: 1 / -1;
-    justify-content: center;
   }
 
   /* Long names ("Le gustó a mi hijo") wrap to two lines on the narrowest phones. */
@@ -3984,4 +3992,35 @@ button.related-open:hover:not(:disabled) .related-poster {
   border-radius: 0;
   box-shadow: none;
   background: none;
+}
+
+/* The card's last row: "Ages, all offers and guides" on the left, "Don't suggest" in the right
+   corner. The details open below both. */
+.card-end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.4rem 1rem;
+}
+
+.card-end > .more {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.card-end > .dont-suggest {
+  grid-column: 2;
+  grid-row: 1;
+  /* Over the details' empty right side, level with its summary. */
+  z-index: 1;
+  /* As tall as the summary, so both sit on one line. */
+  min-height: 2.25rem;
+}
+
+@media (max-width: 560px) {
+  /* The summary needs the whole row on phones; the link sits under it, still on the right. */
+  .card-end > .dont-suggest {
+    grid-row: 2;
+    justify-self: end;
+  }
 }
