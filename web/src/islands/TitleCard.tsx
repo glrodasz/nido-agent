@@ -33,8 +33,8 @@ interface Props {
   // The youngest of whoever watches now, for the verdict; the family's youngest when left out.
   watchingYoungest?: number;
   onMark: (change: MarkChange) => Promise<void>;
-  // Extra controls at the bottom of the card, e.g. the lists' Hide details.
-  footer?: ComponentChildren;
+  // What a list adds to the right end of the card's last row, e.g. Hide details.
+  end?: ComponentChildren;
 }
 
 function guidanceLinks(result: TitleResult): { name: string; url: string }[] {
@@ -63,7 +63,7 @@ export default function TitleCard({
   youngest,
   watchingYoungest = youngest,
   onMark,
-  footer,
+  end,
 }: Props) {
   const [posterFailed, setPosterFailed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -316,28 +316,32 @@ export default function TitleCard({
           </section>
           </div>
           }
-          // The one way to take a title out of Nido's suggestions: a red link in the card's
-          // bottom corner, away from the marks.
+          // The card's last row ends on the right with the one way to take a title out of
+          // Nido's suggestions, a red link away from the marks, and then whatever the list adds.
           end={
-            banned ? null : (
-          <button
-            type="button"
-            class="link link-danger dont-suggest"
-            aria-expanded={choosingBan}
-            onClick={() => setChoosingBan(!choosingBan)}
-          >
-            <Icon name="eye-off" />
-            {canAgeBan(youngest) ? (
-              <>
-                <span class="dont-short">{t.marks.dontSuggest}</span>
-                <span class="dont-long">{t.marks.dontSuggestLong}</span>
-              </>
-            ) : (
-              t.marks.dontSuggest
-            )}
-          </button>
-            )
+            <>
+              {!banned && (
+                <button
+                  type="button"
+                  class="link link-danger dont-suggest"
+                  aria-expanded={choosingBan}
+                  onClick={() => setChoosingBan(!choosingBan)}
+                >
+                  <Icon name="eye-off" />
+                  {canAgeBan(youngest) ? (
+                    <>
+                      <span class="dont-short">{t.marks.dontSuggest}</span>
+                      <span class="dont-long">{t.marks.dontSuggestLong}</span>
+                    </>
+                  ) : (
+                    t.marks.dontSuggest
+                  )}
+                </button>
+              )}
+              {end}
+            </>
           }
+          hasEnd={!banned || Boolean(end)}
         />
         {choosingBan && !banned && (
           <BanChoice
@@ -347,7 +351,6 @@ export default function TitleCard({
             onDone={() => setChoosingBan(false)}
           />
         )}
-        {footer && <div class="card-foot">{footer}</div>}
       </div>
       {media && <MediaViewer media={media} title={result.title} onClose={() => setMedia(null)} />}
     </article>

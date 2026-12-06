@@ -74,7 +74,7 @@ export default function Watchlist({ items, marks, onMark, profile, savedKeys, on
     );
   }
 
-  // A closed row carries one action; the open card has every mark, so its footer needs none.
+  // A closed row carries one action; the open card has every mark, so it needs none.
   const row = (e: Entry, action: string, change: MarkChange, label: ComponentChildren, primary = false) =>
     titleRow(
       e,

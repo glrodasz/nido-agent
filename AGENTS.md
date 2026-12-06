@@ -72,10 +72,15 @@ shared classes named here instead of writing new look-alikes.
   (`web/src/islands/ConfirmDialog.tsx`): a themed native dialog, never `window.confirm`. A new
   confirmation reuses it; its confirm button carries the spinner.
 - **Destructive actions use `.btn-danger`** (red outline with an icon, like Sign out).
-- **A title card ends in a row of tabs** (`.card-tabs`): Details, Collection (when the movie
-  has one) and Similar, all closed until pressed, with the destructive action as a red link
-  (`.link.link-danger`) at the right end: "Don't suggest" sits there, not among the marks, so
-  on wide screens the marks fit in one row.
+- **A title card ends in one row, under one divider** (`.card-tabs`): on the left the tabs,
+  Details, Collection (when the movie has one) and Similar, all closed until pressed; on the
+  right (`.card-tabs-end`) the destructive action as a red link (`.link.link-danger`), "Don't
+  suggest", and then what a list adds, such as "Hide details" (`TitleCard`'s `end`). "Don't
+  suggest" sits there, not among the marks, so on wide screens the marks fit in one row. Never
+  add a footer or a second divider under this row. On phones the tabs keep one line and the
+  right side goes under them, still on the right.
+- **What changes a ban lives in the hidden note** (`TitleMarks`): "Suggest again" and, for a
+  ban until an age, "Hide always", both quiet links beside the "Hidden until…" text.
 - **Secondary add buttons** are `.btn.btn-small.btn-with-icon` with the plus icon.
 - **Never two controls that do the same thing** on one screen. Labels are short, with an icon.
 - **Chips never contain a checkbox**; the chip's own state shows the selection.
