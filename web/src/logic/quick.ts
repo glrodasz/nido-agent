@@ -1,13 +1,14 @@
 import {
   type FindKind,
   genresFor,
+  kindForLength,
   LENGTH_STOPS,
   nearestStop,
   releasedSince,
   SCORE_STOPS,
   searchKind,
+  SHORT_MAX_MIN,
   withKind,
-  withLength,
 } from "./format";
 import { fmt, genreLabel, t } from "../i18n";
 import type { SearchFilters } from "./api";
@@ -41,16 +42,19 @@ export const DEFAULT_FILTERS: Filters = {
   excludeGenres: [],
   matchAll: false,
   runtime: null,
-  minRuntime: 0,
+  // Movies start where Shorts end.
+  minRuntime: SHORT_MAX_MIN,
   minImdb: SCORE_STOPS[0],
   since: DEFAULT_SINCE,
 };
 
-/** Where Find starts and what Clear filters goes back to: the profile's default length and
- * score, snapped to the slider stops (a length of 40 min or less starts on Shorts). */
+/** Where Find starts and what Clear filters goes back to. The profile's defaults go on last:
+ * a default max length of 40 min or less starts on Shorts up to it, a longer one on Movies from
+ * 40 min up to it. */
 export function profileFilters(profile: Profile): Filters {
   const base = { ...DEFAULT_FILTERS, minImdb: profileScore(profile.min_imdb_rating) };
-  return withLength(base, profileLength(profile.max_runtime_min));
+  const length = profileLength(profile.max_runtime_min);
+  return withKind(base, kindForLength(length), length);
 }
 
 /** The profile's saved length as a slider stop; null is "Any". */
@@ -116,11 +120,10 @@ const genreChip = (g: string): QuickChip => ({
   toggle: (f) => withGenre(f, g, f.genres.includes(g) ? "off" : "include"),
 });
 
-/** Back to Movies, keeping the profile's length when it is a movie length. */
-const toMovies = (f: Filters, base: Filters): Filters => ({
-  ...withKind(f, "movie"),
-  runtime: base.kind === "movie" ? base.runtime : null,
-});
+/** A type chip switched off goes back to where Find starts; the Shorts chip of a family that
+ * starts on Shorts goes to Movies. */
+const typeOff = (f: Filters, base: Filters, chip: FindKind): Filters =>
+  withKind(f, base.kind === chip ? "movie" : base.kind, base.runtime);
 
 const typeChips = (base: Filters): QuickChip[] => [
   {
@@ -128,14 +131,14 @@ const typeChips = (base: Filters): QuickChip[] => [
     label: t.quick.shorts,
     kind: "filter",
     on: (f) => f.kind === "short",
-    toggle: (f) => (f.kind === "short" ? toMovies(f, base) : withKind(f, "short")),
+    toggle: (f) => (f.kind === "short" ? typeOff(f, base, "short") : withKind(f, "short", base.runtime)),
   },
   {
     id: "series",
     label: t.quick.series,
     kind: "filter",
     on: (f) => f.kind === "tv",
-    toggle: (f) => (f.kind === "tv" ? toMovies(f, base) : withKind(f, "tv")),
+    toggle: (f) => (f.kind === "tv" ? typeOff(f, base, "tv") : withKind(f, "tv")),
   },
 ];
 

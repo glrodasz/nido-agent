@@ -347,11 +347,20 @@ type Lengths = { kind: FindKind; runtime: number | null; minRuntime?: number };
 const keepBelow = <F extends Lengths>(f: F): F =>
   f.minRuntime && f.runtime !== null && f.minRuntime >= f.runtime ? { ...f, minRuntime: 0 } : f;
 
-/** Picking a type sets the slider: Shorts to 40 min, Movies to Any. Series keep their length,
- * since for them it is the episode length. */
-export function withKind<F extends Lengths>(f: F, kind: FindKind): F {
-  if (kind === "tv") return { ...f, kind };
-  return keepBelow({ ...f, kind, runtime: kind === "short" ? SHORT_MAX_MIN : null });
+/** The type a default max length stands for: 40 minutes or less means Shorts. */
+export const kindForLength = (max: number | null): "movie" | "short" =>
+  max !== null && max <= SHORT_MAX_MIN ? "short" : "movie";
+
+/** Picking a type sets its length range, and the family's default max length goes on last, on
+ * the type it belongs to: Movies run from 40 min up to a default above 40 (else Any), Shorts
+ * from nothing up to a default of 40 or less (else 40). Series have no minimum and keep their
+ * max, since for them it is the episode length. */
+export function withKind<F extends Lengths>(f: F, kind: FindKind, defaultMax: number | null = null): F {
+  if (kind === "tv") return { ...f, kind, minRuntime: 0 };
+  const own = kindForLength(defaultMax) === kind ? defaultMax : null;
+  return kind === "short"
+    ? { ...f, kind, minRuntime: 0, runtime: own ?? SHORT_MAX_MIN }
+    : { ...f, kind, minRuntime: SHORT_MAX_MIN, runtime: own };
 }
 
 /** Moving the slider sets the type: 40 min or less is a short, anything longer a movie. */

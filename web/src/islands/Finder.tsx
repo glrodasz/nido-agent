@@ -517,7 +517,7 @@ export default function Finder({
                     type="button"
                     aria-pressed={kind === k.value}
                     class={kind === k.value ? "active" : ""}
-                    onClick={() => setFilters(withKind(filters, k.value))}
+                    onClick={() => setFilters(withKind(filters, k.value, base.runtime))}
                   >
                     {k.label}
                   </button>
