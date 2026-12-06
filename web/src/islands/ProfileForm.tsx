@@ -165,7 +165,7 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
         {children.length < MAX_CHILDREN && (
           <button
             type="button"
-            class="btn btn-small child-add"
+            class="btn btn-small btn-with-icon child-add"
             onClick={() => setChildren([...children, { age: NEW_CHILD_AGE, name: "" }])}
           >
             <Icon name="plus" />
@@ -249,6 +249,7 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
           />
           <StopSlider
             id="profile-score"
+            fill="above"
             label={t.finder.minScore}
             stops={SCORE_STOPS}
             value={minImdb}

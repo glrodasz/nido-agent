@@ -3,6 +3,7 @@ import { fmt, intlLocale, locale, t } from "../i18n";
 import { localizePath } from "../i18n/locale";
 import { api } from "../logic/api";
 import type { Family, FamilyMember } from "../logic/types";
+import Icon from "./Icon";
 import Spinner from "./Spinner";
 
 interface Props {
@@ -98,7 +99,7 @@ export default function FamilyMembers({ onLeft }: Props) {
               {m.role !== "owner" && (owner || m.you) && (
                 <button
                   type="button"
-                  class="btn btn-small"
+                  class="link link-quiet"
                   aria-busy={removing === m.uid}
                   disabled={removing !== null}
                   onClick={() => remove(m)}
@@ -130,14 +131,23 @@ export default function FamilyMembers({ onLeft }: Props) {
           </div>
         </div>
       ) : (
-        <button type="button" class="btn" disabled={busy} aria-busy={busy} onClick={createLink}>
+        <button
+          type="button"
+          class="btn btn-small btn-with-icon"
+          disabled={busy}
+          aria-busy={busy}
+          onClick={createLink}
+        >
           {busy ? (
             <>
               <Spinner />
               {t.members.creating}
             </>
           ) : (
-            t.members.invite
+            <>
+              <Icon name="plus" />
+              {t.members.invite}
+            </>
           )}
         </button>
       )}

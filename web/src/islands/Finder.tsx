@@ -605,6 +605,7 @@ export default function Finder({
             />
             <StopSlider
               id="filter-score"
+              fill="above"
               label={t.finder.minScore}
               stops={SCORE_STOPS}
               value={minImdb}
