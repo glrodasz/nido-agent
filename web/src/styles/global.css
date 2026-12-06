@@ -2063,13 +2063,6 @@ a.imdb:hover {
   font-style: italic;
 }
 
-/* One action of one width per row, so every row is the same size in every group. */
-.wl-item > .hidden-act {
-  min-width: 10.5rem;
-  justify-content: center;
-  text-align: center;
-}
-
 @media (max-width: 560px) {
   /* On a phone the pills get their own line. */
   .why-pills {

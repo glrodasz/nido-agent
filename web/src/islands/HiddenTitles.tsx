@@ -28,34 +28,50 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
   const row = useTitleRows({ marks, onMark, profile, savedKeys, onToggleSave });
   const groups = hiddenGroups(marks);
 
-  const action = (m: TitleMark, id: string, label: string, change: MarkChange) => (
-    <button
-      type="button"
-      class="btn btn-small hidden-act"
-      aria-busy={pending === `${id}:${m.key}`}
-      disabled={pending !== null}
-      onClick={() => track(`${id}:${m.key}`, () => onMark(info(fromMark(m)), change))}
-    >
-      {pending === `${id}:${m.key}` && <Spinner />}
-      {label}
-    </button>
-  );
+  const busy = pending !== null;
+  // As in the Watchlist: taking a title off a list is a quiet link, so every closed row carries
+  // one small action and the rows line up across groups.
+  const undo = (reason: HiddenReason, m: TitleMark) => {
+    const id = `undo:${m.key}`;
+    const change: MarkChange =
+      reason === "disliked" ? { disliked_adults: false, disliked_child: false } : { ban: null };
+    return (
+      <button
+        type="button"
+        class="link link-quiet"
+        aria-busy={pending === id}
+        disabled={busy}
+        onClick={() => track(id, () => onMark(info(fromMark(m)), change))}
+      >
+        {pending === id && <Spinner />}
+        {reason === "lifted" ? t.hidden.clear : t.hidden.suggestAgain}
+      </button>
+    );
+  };
 
-  // Every closed row carries one action of one width, so the rows line up across groups; what
-  // only some titles can do ("hide at every age") waits in the open card.
-  const undo = (reason: HiddenReason, m: TitleMark) =>
-    reason === "disliked"
-      ? action(m, "like", t.hidden.suggestAgain, { disliked_adults: false, disliked_child: false })
-      : action(m, "clear", reason === "lifted" ? t.hidden.clear : t.hidden.suggestAgain, {
-          ban: null,
-        });
-
-  const cardActions = (reason: HiddenReason, m: TitleMark) => (
-    <>
-      {reason === "age" && action(m, "always", t.hidden.hideAlways, { ban: { scope: "always" } })}
-      {undo(reason, m)}
-    </>
-  );
+  // What only some titles can do waits in the open card.
+  const cardActions = (reason: HiddenReason, m: TitleMark) => {
+    const id = `always:${m.key}`;
+    return (
+      <>
+        {reason === "age" && (
+          <button
+            type="button"
+            class="btn btn-small"
+            aria-busy={pending === id}
+            disabled={busy}
+            onClick={() =>
+              track(id, () => onMark(info(fromMark(m)), { ban: { scope: "always" } }))
+            }
+          >
+            {pending === id && <Spinner />}
+            {t.hidden.hideAlways}
+          </button>
+        )}
+        {undo(reason, m)}
+      </>
+    );
+  };
 
   // The heading says why a group is hidden; a pill adds what differs from row to row.
   const pills = (reason: HiddenReason, m: TitleMark) => {
