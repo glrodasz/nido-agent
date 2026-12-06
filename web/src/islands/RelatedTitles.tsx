@@ -18,8 +18,10 @@ interface Props {
   watchingYoungest: number;
   // The card's own details (ages, every offer, guidance): the first tab.
   details: ComponentChildren;
-  // What sits at the right end of the tab row: the card's "Don't suggest" link.
+  // What sits at the right end of the tab row: "Don't suggest" and what the list adds.
   end?: ComponentChildren;
+  // Whether there is anything there, so an empty group never takes a line on phones.
+  hasEnd?: boolean;
 }
 
 type Tab = "details" | RelatedKind;
@@ -41,6 +43,7 @@ export default function RelatedTitles({
   watchingYoungest,
   details,
   end,
+  hasEnd = Boolean(end),
 }: Props) {
   const family = useContext(FamilyTitlesContext);
   // Inside another card's dialog: a poster swaps that dialog's card.
@@ -128,7 +131,7 @@ export default function RelatedTitles({
             <span class="sr-only"> — {result.title}</span>
           </button>
         ))}
-        {end}
+        {hasEnd && <div class="card-tabs-end">{end}</div>}
       </div>
       {error && (
         <p class="wl-error" role="alert">

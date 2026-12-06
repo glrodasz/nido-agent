@@ -120,7 +120,8 @@ const VERDICTS = () =>
   ] as const;
 
 /** Seen, "on repeat" and the two liked / didn't like verdicts for one title. "Don't suggest" is
- * the card's own link (see BanChoice); once a title is hidden, this says so and offers to undo. */
+ * the card's own link (see BanChoice); once a title is hidden, this says so and offers to undo it or,
+ * for a ban until an age, to hide it for good. */
 export default function TitleMarks({ mark, onMark }: Props) {
   const [pending, track] = usePending();
   const busy = pending !== null;
@@ -172,6 +173,23 @@ export default function TitleMarks({ mark, onMark }: Props) {
             {pending === "undo" && <Spinner />}
             {t.marks.undo}
           </button>
+          {mark.ban.scope === "age" && (
+            <>
+              <span class="hidden-note-sep" aria-hidden="true">
+                ·
+              </span>
+              <button
+                type="button"
+                class="link link-quiet"
+                disabled={busy}
+                aria-busy={pending === "always"}
+                onClick={() => change("always", { ban: { scope: "always" } })}
+              >
+                {pending === "always" && <Spinner />}
+                {t.marks.hideAlways}
+              </button>
+            </>
+          )}
         </p>
       </div>
     );

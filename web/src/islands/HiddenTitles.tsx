@@ -79,31 +79,10 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
     );
   };
 
-  // What only some titles can do waits in the open card. A hidden title's card already offers
-  // "Suggest again" in its own note, so the footer does not repeat it.
-  const cardActions = (reason: HiddenReason, m: TitleMark) => {
-    const id = `always:${m.key}`;
-    const banned = reason === "always" || reason === "age";
-    return (
-      <>
-        {reason === "age" && (
-          <button
-            type="button"
-            class="key key-small"
-            aria-busy={pending === id}
-            disabled={busy}
-            onClick={() =>
-              track(id, () => onMark(info(fromMark(m)), { ban: { scope: "always" } }))
-            }
-          >
-            {pending === id ? <Spinner /> : <Icon name="eye-off" />}
-            {t.hidden.hideAlways}
-          </button>
-        )}
-        {banned ? null : undo(reason, m)}
-      </>
-    );
-  };
+  // The open card already has "Suggest again" and "Hide always" in its own note, and the
+  // dislike buttons among its marks; only a lifted ban has nothing there to clear it.
+  const cardActions = (reason: HiddenReason, m: TitleMark) =>
+    reason === "lifted" ? undo(reason, m) : null;
 
   // The heading says why a group is hidden; a pill adds what differs from row to row.
   const pills = (reason: HiddenReason, m: TitleMark) => {
