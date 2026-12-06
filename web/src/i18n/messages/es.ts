@@ -82,9 +82,7 @@ const es: Messages = {
     quickFilters: "Filtros rápidos",
     askChipTitle: "Preguntar a Nido: {question}",
     clearFilters: "Quitar filtros",
-    you: "Tú:",
-    nido: "Nido:",
-    thinking: "Buscando en tus servicios…",
+    askingFor: "Buscando “{question}”…",
     waitAnswer: "Esperando a Nido…",
     noAsksLeft: "Sin preguntas por hoy",
     tryAgain: "Intentar de nuevo",
@@ -132,6 +130,7 @@ const es: Messages = {
     seenLast: "Vistas al final",
     titles: { one: "{n} título", other: "{n} títulos" },
     answering: "Respuesta a “{question}”",
+    fromFilters: "Nada concreto para “{question}”. Estas propuestas siguen tus filtros.",
     nearMissNotice:
       "Nada cumple todas las reglas de tu perfil, así que estas son las más cercanas. Cada una dice qué no cumple.",
     emptyNotice:
@@ -219,6 +218,9 @@ const es: Messages = {
     modelLine: "{models} · {calls} llamadas · {prompt} de entrada / {output} de salida",
     error: "Error",
     note: "Nota",
+    copy: "Copiar",
+    copied: "Copiado",
+    copyFailed: "No se pudo copiar esta entrada.",
   },
   quota: {
     chat: { one: "{n} pregunta a Nido", other: "{n} preguntas a Nido" },

@@ -157,6 +157,9 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
     session_id: str | None = Field(default=None, max_length=128)
     watching: list[int] | None = Field(default=None, max_length=MAX_CHILDREN)
+    # The filters set on the Find page when the question was asked. The question and the filters
+    # are one search: the model starts from them, and they find the cards when it searches nothing.
+    filters: SearchRequest | None = None
 
 
 class ChatFeedback(BaseModel):
@@ -430,6 +433,31 @@ def daily_picks(
     taken = [lst[:n] for lst, n in zip(lists, share, strict=True)]
     longest = max((len(t) for t in taken), default=0)
     return [t[i] for i in range(longest) for t in taken if i < len(t)]
+
+
+def describe_filters(filters: SearchRequest | None) -> str:
+    """The Find page's filters as find_titles arguments, for the model to start from. Only what
+    the family set: a filter left on "any" is not listed."""
+    if filters is None:
+        return ""
+    chosen: dict[str, Any] = {"media_type": filters.media_type.value}
+    for field in (
+        "genres",
+        "exclude_genres",
+        "match_all_genres",
+        "min_runtime_min",
+        "max_runtime_min",
+        "min_imdb_rating",
+        "released_since",
+    ):
+        value = getattr(filters, field)
+        if value:
+            chosen[field] = value
+    return "; ".join(f"{name}: {value}" for name, value in chosen.items())
+
+
+def _has_cards(cards: dict[str, Any] | None) -> bool:
+    return bool(cards and (cards.get("results") or cards.get("near_misses")))
 
 
 def _final_text(event: Any) -> str:
@@ -778,6 +806,7 @@ def create_app(
         if previous and datetime.now(UTC) - previous["at"] > FOLLOW_UP_WINDOW:
             previous = None
         outcome, failure, text, cards = "ok", None, "", None
+        from_filters = False
         try:
             async with asyncio.timeout(CHAT_TURN_SECONDS):
                 async for event in runner.run_async(
@@ -789,6 +818,7 @@ def create_app(
                     state_delta={
                         "family": describe_family(profile, request.watching),
                         "today": date.today().isoformat(),
+                        "filters": describe_filters(request.filters),
                         # The page's language, so the answer follows the language the family picked.
                         "language": LANGUAGE_NAMES[locale],
                         LOCALE_STATE_KEY: locale,
@@ -827,6 +857,16 @@ def create_app(
         if outcome not in {"too_slow", "busy"}:
             text = safe_links("\n\n".join(reply).strip(), known)
             cards = with_marks(chat_cards(text, results, known), marks, profile)
+            # The page shows cards, never the text: a turn that searched nothing (a question back,
+            # a polite no) gets the picks the page's filters find, so there is always something to
+            # show. A search that ran and found nothing stays empty: that is its answer.
+            if results is None and not _has_cards(cards) and request.filters and profile:
+                try:
+                    filters = request.filters.model_copy(update={"watching": request.watching})
+                    cards = with_marks(await find(profile, filters, marks, locale), marks, profile)
+                    from_filters = True
+                except HTTPException as exc:
+                    log.warning("no filter picks for a turn without cards: %s", exc.detail)
             if outcome == "ok" and not text and not cards:
                 outcome = "no_answer"
         await log_turn(
@@ -858,6 +898,8 @@ def create_app(
             "log_id": log_id,
             "reply": text,
             "results": localize_output(cards, locale),
+            # True when the cards are the page filters' picks, not what the question found.
+            "from_filters": from_filters,
             "note": note,
             "quota": quota,
         }

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../logic/api";
+import { askLogText, forWhoLines, listed, modelLine, reactionLines, seconds, when, whose } from "../logic/askLogText";
 import type { AppConfig, AskLog, QualityReport } from "../logic/types";
-import { fmt, formatNumber, intlLocale, plural, t } from "../i18n";
+import { fmt, formatNumber, plural, t } from "../i18n";
 import Icon from "./Icon";
 import Markdown from "./Markdown";
 import Spinner from "./Spinner";
@@ -22,15 +23,7 @@ const KEEP: Record<Filter, (item: AskLog) => boolean> = {
   quiet: (i) => !failed(i) && !acted(i) && i.rating === null,
 };
 
-function seconds(ms: number | null): string {
-  return ms === null ? "–" : fmt(t.quality.seconds, { n: formatNumber(ms / 1000, { maximumFractionDigits: 1 }) });
-}
-
-function when(iso: string): string {
-  return new Intl.DateTimeFormat(intlLocale(), { dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
-}
-
-const category = (c: string) => (t.categories as Record<string, string>)[c] ?? c;
+const COPIED_MS = 2000;
 
 /** Nido's owners only: every Ask Nido question of the last days, to judge the answers. */
 export default function Quality({ config }: { config: AppConfig }) {
@@ -149,16 +142,50 @@ export default function Quality({ config }: { config: AppConfig }) {
   );
 }
 
+function CopyEntry({ item, services }: { item: AskLog; services: Map<string, string> }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  async function copy() {
+    clearTimeout(timer.current);
+    try {
+      await navigator.clipboard.writeText(askLogText(item, services));
+      setState("copied");
+      timer.current = setTimeout(() => setState("idle"), COPIED_MS);
+    } catch {
+      setState("failed");
+    }
+  }
+
+  return (
+    <div class="quality-copy">
+      <button type="button" class={`btn btn-small${state === "copied" ? " is-copied" : ""}`} onClick={copy}>
+        <Icon name={state === "copied" ? "check" : "copy"} />
+        {state === "copied" ? t.quality.copied : t.quality.copy}
+      </button>
+      <span class="sr-only" role="status">
+        {state === "copied" ? t.quality.copied : ""}
+      </span>
+      {state === "failed" && (
+        <span class="error" role="alert">
+          {t.quality.copyFailed}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function QualityItem({ item, services }: { item: AskLog; services: Map<string, string> }) {
-  const names = new Map([...item.cards, ...item.tools.flatMap((x) => x.found?.titles ?? [])].map((c) => [c.key, c.title ?? c.key]));
-  const v = item.viewers;
+  const reactions = reactionLines(item);
   return (
     <li class={`quality-item${failed(item) ? " is-failed" : ""}`}>
       <details>
         <summary>
           <span class="quality-meta">
             <span>{when(item.at)}</span>
-            <span>{item.yours ? t.quality.yours : fmt(t.quality.family, { tag: item.family.slice(0, 4) })}</span>
+            <span>{whose(item)}</span>
             <span class={`quality-outcome outcome-${item.outcome}`}>{t.quality.outcome[item.outcome]}</span>
             {item.rating && (
               <span class={`quality-rating rating-${item.rating}`} aria-label={item.rating === "up" ? t.feedback.up : t.feedback.down}>
@@ -174,21 +201,12 @@ function QualityItem({ item, services }: { item: AskLog; services: Map<string, s
         </summary>
 
         <div class="quality-body">
+          <CopyEntry item={item} services={services} />
           <section>
             <h3>{t.quality.forWho}</h3>
-            <p>
-              {fmt(t.quality.ages, {
-                ages: (v.ages ?? []).join(", ") || "–",
-                family: (v.family_ages ?? []).join(", ") || "–",
-              })}
-            </p>
-            {v.avoid && v.avoid.length > 0 && <p>{fmt(t.quality.avoid, { list: v.avoid.map(category).join(", ") })}</p>}
-            <p>
-              {fmt(t.quality.services, {
-                list: (v.services ?? []).map((k) => services.get(k) ?? k).join(", ") || "–",
-                regions: (v.regions ?? []).join(", ") || "–",
-              })}
-            </p>
+            {forWhoLines(item, services).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
           </section>
 
           <section>
@@ -206,13 +224,7 @@ function QualityItem({ item, services }: { item: AskLog; services: Map<string, s
                       </span>
                     )}
                     <pre>{JSON.stringify(tool.args, null, 1)}</pre>
-                    {tool.found?.titles && (
-                      <p class="quality-titles">
-                        {tool.found.titles
-                          .map((x) => `${x.title ?? x.key}${x.year ? ` (${x.year})` : ""}${x.near_miss ? ` · ${t.quality.nearMiss}` : ""}`)
-                          .join(" · ")}
-                      </p>
-                    )}
+                    {tool.found?.titles && <p class="quality-titles">{tool.found.titles.map(listed).join(" · ")}</p>}
                   </li>
                 ))}
               </ol>
@@ -239,11 +251,7 @@ function QualityItem({ item, services }: { item: AskLog; services: Map<string, s
               <h3>{t.quality.shown}</h3>
               <ol class="quality-cards">
                 {item.cards.map((c) => (
-                  <li key={c.key}>
-                    {c.title ?? c.key}
-                    {c.year ? ` (${c.year})` : ""}
-                    {c.near_miss ? ` · ${t.quality.nearMiss}` : ""}
-                  </li>
+                  <li key={c.key}>{listed(c)}</li>
                 ))}
               </ol>
             </section>
@@ -251,35 +259,19 @@ function QualityItem({ item, services }: { item: AskLog; services: Map<string, s
 
           <section>
             <h3>{t.quality.reactions}</h3>
-            {item.events.length === 0 && !item.rating ? (
+            {reactions.length === 0 ? (
               <p>{t.quality.noReactions}</p>
             ) : (
               <ul class="quality-events">
-                {item.rating && <li>{item.rating === "up" ? t.feedback.up : t.feedback.down}</li>}
-                {item.comment && (
-                  <li>
-                    {t.quality.comment}: “{item.comment}”
-                  </li>
-                )}
-                {item.events.map((e, i) => (
-                  <li key={i}>
-                    {fmt((t.quality.events as Record<string, string>)[e.kind] ?? e.kind, {
-                      title: e.key ? (names.get(e.key) ?? e.key) : "",
-                    })}
-                  </li>
+                {reactions.map((line, i) => (
+                  <li key={i}>{line}</li>
                 ))}
               </ul>
             )}
           </section>
 
           <p class="quality-model">
-            <strong>{t.quality.model}:</strong>{" "}
-            {fmt(t.quality.modelLine, {
-              models: item.models.join(", ") || "–",
-              calls: item.model_calls,
-              prompt: formatNumber(item.tokens.prompt),
-              output: formatNumber(item.tokens.output),
-            })}
+            <strong>{t.quality.model}:</strong> {modelLine(item)}
           </p>
         </div>
       </details>

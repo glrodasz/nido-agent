@@ -3,11 +3,14 @@ import {
   genresFor,
   LENGTH_STOPS,
   nearestStop,
+  releasedSince,
   SCORE_STOPS,
+  searchKind,
   withKind,
   withLength,
 } from "./format";
 import { fmt, genreLabel, t } from "../i18n";
+import type { SearchFilters } from "./api";
 import type { Profile, TitleMark } from "./types";
 
 export interface Filters {
@@ -196,4 +199,30 @@ export function quickChips(
         }))
     : [];
   return [...types, newChip(), wellRatedChip(base), ...genres.map(genreChip), ...likes];
+}
+
+/** The picked genres that exist for the chosen type: a genre picked for movies stays picked
+ * when switching to series, but only filters the type that has it. */
+export const applicable = (f: Filters, genres: string[] = f.genres) => {
+  const offered = genresFor(f.kind === "tv" ? "tv" : "movie");
+  return genres.filter((g) => offered.includes(g));
+};
+
+/** The filters as the server takes them, for a filter search and as where an Ask Nido question
+ * starts from. Both length limits and the score are always sent, null for "any", so the sliders
+ * win over the profile's defaults they started from. */
+export function searchPayload(f: Filters, today: Date = new Date()): SearchFilters {
+  const { media_type, max_runtime_min, min_runtime_min } = searchKind(f.kind, f.runtime, f.minRuntime);
+  const genres = applicable(f);
+  const excluded = applicable(f, f.excludeGenres);
+  return {
+    media_type,
+    max_runtime_min: max_runtime_min ?? null,
+    min_runtime_min,
+    genres: genres.length ? genres : undefined,
+    exclude_genres: excluded.length ? excluded : undefined,
+    match_all_genres: f.matchAll && genres.length > 1 ? true : undefined,
+    min_imdb_rating: f.minImdb > SCORE_STOPS[0] ? f.minImdb : null,
+    released_since: releasedSince(f.since ? Number(f.since) : null, today),
+  };
 }
