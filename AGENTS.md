@@ -70,7 +70,9 @@ shared classes named here instead of writing new look-alikes.
   title, remove or leave a member, suggest again, cancel.
 - **"Suggest again" asks first** in the hidden-titles list, with `ConfirmDialog`
   (`web/src/islands/ConfirmDialog.tsx`): a themed native dialog, never `window.confirm`. A new
-  confirmation reuses it; its confirm button carries the spinner.
+  confirmation reuses it; its confirm button carries the spinner. A dialog that asks about a
+  title shows it with `TitleSummary` (`web/src/islands/TitleSummary.tsx`): the row's small
+  poster, year, type, length, IMDb score and the list's own pills, such as why it is hidden.
 - **Destructive actions use `.btn-danger`** (red outline with an icon, like Sign out).
 - **A title card ends in one row, under one divider** (`.card-tabs`): on the left the tabs,
   Details, Collection (when the movie has one) and Similar, all closed until pressed; on the

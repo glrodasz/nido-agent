@@ -7,6 +7,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import Icon, { type IconName } from "./Icon";
 import Spinner, { usePending } from "./Spinner";
 import { fromMark, info, useTitleRows } from "./TitleRows";
+import TitleSummary from "./TitleSummary";
 
 interface Props {
   marks: TitleMark[];
@@ -24,9 +25,9 @@ const GROUP_ICON: Record<HiddenReason, IconName> = {
 };
 
 interface Asking {
-  info: TitleInfo;
+  mark: TitleMark;
+  reason: HiddenReason;
   change: MarkChange;
-  body: string;
 }
 
 /** Every title the family told Nido not to suggest or marked as not liked, grouped by why, and
@@ -40,14 +41,16 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
 
   // Suggesting a title again puts it back in every search, so it asks first. The dialog's own
   // button is the one that waits on the server, so the link that opened it never spins.
-  const ask = async (info: TitleInfo, change: MarkChange, body: string) =>
-    setAsking({ info, change, body });
+  const ask = async (mark: TitleMark, reason: HiddenReason, change: MarkChange) =>
+    setAsking({ mark, reason, change });
 
   // The open card has its own "Suggest again" link, which asks first here too.
-  const onCardMark = (info: TitleInfo, change: MarkChange) =>
-    change.ban === null && markByKey.get(`${info.media_type}:${info.tmdb_id}`)?.ban_active
-      ? ask(info, change, t.hidden.confirmBody)
+  const onCardMark = (info: TitleInfo, change: MarkChange) => {
+    const mark = markByKey.get(`${info.media_type}:${info.tmdb_id}`);
+    return change.ban === null && mark?.ban?.scope && mark.ban_active
+      ? ask(mark, mark.ban.scope, change)
       : onMark(info, change);
+  };
   const row = useTitleRows({ marks, onMark: onCardMark, profile, savedKeys, onToggleSave });
 
   const busy = pending !== null;
@@ -66,11 +69,7 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
         onClick={() =>
           reason === "lifted"
             ? track(id, () => onMark(info(fromMark(m)), change))
-            : ask(
-                info(fromMark(m)),
-                change,
-                reason === "disliked" ? t.hidden.confirmDislikedBody : t.hidden.confirmBody,
-              )
+            : ask(m, reason, change)
         }
       >
         {pending === id && <Spinner />}
@@ -84,8 +83,9 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
   const cardActions = (reason: HiddenReason, m: TitleMark) =>
     reason === "lifted" ? undo(reason, m) : null;
 
-  // The heading says why a group is hidden; a pill adds what differs from row to row.
-  const pills = (reason: HiddenReason, m: TitleMark) => {
+  // The heading says why a group is hidden; a pill adds what differs from row to row. The
+  // dialog has no heading over it, so there (`alone`) a ban for every age gets its pill too.
+  const pills = (reason: HiddenReason, m: TitleMark, alone = false) => {
     const age = { age: m.ban?.until_age ?? "" };
     const labels =
       reason === "age"
@@ -97,7 +97,9 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
                 m.disliked_adults && t.marks.dislikedAdults,
                 m.disliked_child && t.marks.dislikedChild,
               ].filter(Boolean)
-            : [];
+            : alone
+              ? [t.ban.always]
+              : [];
     if (labels.length === 0) return null;
     return (
       <span class="why-pills">
@@ -141,12 +143,18 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
       ))}
       {asking && (
         <ConfirmDialog
-          title={fmt(t.hidden.confirmTitle, { title: asking.info.title })}
-          body={asking.body}
+          title={fmt(t.hidden.confirmTitle, { title: asking.mark.name })}
+          body={asking.reason === "disliked" ? t.hidden.confirmDislikedBody : t.hidden.confirmBody}
           confirmLabel={t.hidden.suggestAgain}
-          onConfirm={() => onMark(asking.info, asking.change).finally(() => setAsking(null))}
+          onConfirm={() =>
+            onMark(info(fromMark(asking.mark)), asking.change).finally(() => setAsking(null))
+          }
           onClose={() => setAsking(null)}
-        />
+        >
+          <TitleSummary entry={fromMark(asking.mark)}>
+            {pills(asking.reason, asking.mark, true)}
+          </TitleSummary>
+        </ConfirmDialog>
       )}
     </details>
   );
