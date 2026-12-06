@@ -198,14 +198,15 @@ export interface HiddenGroup {
 
 /** The titles Nido leaves out, grouped by why, plus the age bans that already lifted (kept so
  * the family can review them). A title with a ban sits under the ban; its dislike takes over
- * once the ban is cleared. Titles hidden until an age go youngest age first. */
+ * once the ban is cleared. Titles hidden until an age come first, youngest age first: those are
+ * the ones that come back by themselves, so the ones worth a look as the children grow. */
 export function hiddenGroups(marks: TitleMark[]): HiddenGroup[] {
   const reasonOf = (m: TitleMark): HiddenReason | null => {
     if (m.ban) return !m.ban_active ? "lifted" : m.ban.scope === "always" ? "always" : "age";
     return m.disliked_adults || m.disliked_child ? "disliked" : null;
   };
   const untilAge = (m: TitleMark) => m.ban?.until_age ?? 0;
-  return (["always", "age", "disliked", "lifted"] as const)
+  return (["age", "always", "disliked", "lifted"] as const)
     .map((reason) => {
       const group = marks.filter((m) => reasonOf(m) === reason);
       if (reason === "age") group.sort((a, b) => untilAge(a) - untilAge(b));

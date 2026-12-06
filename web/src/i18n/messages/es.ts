@@ -383,8 +383,10 @@ const es: Messages = {
   },
   hidden: {
     title: "Títulos que Nido no va a sugerir",
-    none:
-      "Ninguno todavía. Toca \"No sugerir…\" en un resultado para ocultarlo por un tiempo o para siempre. Los que marques como \"no gustó\" también aparecen aquí.",
+    body: "Los que ocultaron con \"No sugerir\" o marcaron como \"no gustó\". Nido los deja fuera de todas las búsquedas.",
+    confirmTitle: "¿Volver a sugerir {title}?",
+    confirmBody: "Nido la mostrará otra vez en las búsquedas y propuestas.",
+    confirmDislikedBody: "Se quitarán sus marcas de \"no gustó\" y Nido la mostrará otra vez en las búsquedas y propuestas.",
     groups: {
       always: "Ocultas a cualquier edad",
       age: "Ocultas hasta cierta edad",

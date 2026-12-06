@@ -1,7 +1,9 @@
+import { useState } from "preact/hooks";
 import { fmt, t } from "../i18n";
 import type { TitleInfo } from "../logic/api";
 import { type HiddenReason, hiddenGroups } from "../logic/format";
 import type { MarkChange, Profile, TitleMark, TitleResult } from "../logic/types";
+import ConfirmDialog from "./ConfirmDialog";
 import Icon, { type IconName } from "./Icon";
 import Spinner, { usePending } from "./Spinner";
 import { fromMark, info, useTitleRows } from "./TitleRows";
@@ -21,13 +23,32 @@ const GROUP_ICON: Record<HiddenReason, IconName> = {
   lifted: "eye",
 };
 
+interface Asking {
+  info: TitleInfo;
+  change: MarkChange;
+  body: string;
+}
+
 /** Every title the family told Nido not to suggest or marked as not liked, grouped by why, and
- * the age bans that have lifted. Like the Watchlist, the list sits on the page with no panel around
- * it: each title is its own card, and that card is what grows when it opens. */
+ * the age bans that have lifted. It closes the Watchlist tab as a section that stays folded until
+ * asked for; like the lists above it, each title is its own card with no panel around them. */
 export default function HiddenTitles({ marks, onMark, profile, savedKeys, onToggleSave }: Props) {
   const [pending, track] = usePending();
-  const row = useTitleRows({ marks, onMark, profile, savedKeys, onToggleSave });
+  const [asking, setAsking] = useState<Asking | null>(null);
   const groups = hiddenGroups(marks);
+  const markByKey = new Map(marks.map((m) => [m.key, m]));
+
+  // Suggesting a title again puts it back in every search, so it asks first. The dialog's own
+  // button is the one that waits on the server, so the link that opened it never spins.
+  const ask = async (info: TitleInfo, change: MarkChange, body: string) =>
+    setAsking({ info, change, body });
+
+  // The open card has its own "Suggest again" link, which asks first here too.
+  const onCardMark = (info: TitleInfo, change: MarkChange) =>
+    change.ban === null && markByKey.get(`${info.media_type}:${info.tmdb_id}`)?.ban_active
+      ? ask(info, change, t.hidden.confirmBody)
+      : onMark(info, change);
+  const row = useTitleRows({ marks, onMark: onCardMark, profile, savedKeys, onToggleSave });
 
   const busy = pending !== null;
   // As in the Watchlist: taking a title off a list is a quiet link, so every closed row carries
@@ -42,7 +63,15 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
         class="link link-quiet"
         aria-busy={pending === id}
         disabled={busy}
-        onClick={() => track(id, () => onMark(info(fromMark(m)), change))}
+        onClick={() =>
+          reason === "lifted"
+            ? track(id, () => onMark(info(fromMark(m)), change))
+            : ask(
+                info(fromMark(m)),
+                change,
+                reason === "disliked" ? t.hidden.confirmDislikedBody : t.hidden.confirmBody,
+              )
+        }
       >
         {pending === id && <Spinner />}
         {reason === "lifted" ? t.hidden.clear : t.hidden.suggestAgain}
@@ -102,27 +131,44 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
     );
   };
 
+  if (groups.length === 0) return null;
+  const count = groups.reduce((n, g) => n + g.marks.length, 0);
+
   return (
-    <section class="hidden-titles">
-      <h2 class="section-title section-title-icon">
-        <Icon name="eye-off" /> {t.hidden.title}
-      </h2>
-      {groups.length === 0 ? (
-        <p class="muted">{t.hidden.none}</p>
-      ) : (
-        groups.map(({ reason, marks: group }) => (
-          <section key={reason} class="hidden-group">
-            <h3 class={`hidden-why why-${reason}`}>
-              <Icon name={GROUP_ICON[reason]} />
-              {t.hidden.groups[reason]}
-              <span class="hidden-count">{group.length}</span>
-            </h3>
-            <ul class="watchlist">
-              {group.map((m) => row(fromMark(m), undo(reason, m), pills(reason, m), cardActions(reason, m)))}
-            </ul>
-          </section>
-        ))
+    <details class="hidden-titles">
+      <summary>
+        <h2 class="section-title section-title-icon">
+          <Icon name="eye-off" /> {t.hidden.title}
+        </h2>
+        <span class="hidden-count">{count}</span>
+        <span class="hidden-chev">
+          <Icon name="chevron-down" />
+        </span>
+      </summary>
+      <p class="muted">{t.hidden.body}</p>
+      {groups.map(({ reason, marks: group }) => (
+        <section key={reason} class="hidden-group">
+          <h3 class={`hidden-why why-${reason}`}>
+            <Icon name={GROUP_ICON[reason]} />
+            {t.hidden.groups[reason]}
+            <span class="hidden-count">{group.length}</span>
+          </h3>
+          <ul class="watchlist">
+            {group.map((m) =>
+              row(fromMark(m), undo(reason, m), pills(reason, m), cardActions(reason, m)),
+            )}
+          </ul>
+        </section>
+      ))}
+      {asking && (
+        <ConfirmDialog
+          title={fmt(t.hidden.confirmTitle, { title: asking.info.title })}
+          body={asking.body}
+          confirmLabel={t.hidden.suggestAgain}
+          onConfirm={() => onMark(asking.info, asking.change).finally(() => setAsking(null))}
+          onClose={() => setAsking(null)}
+        />
       )}
-    </section>
+    </details>
   );
 }

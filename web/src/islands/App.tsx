@@ -267,15 +267,6 @@ export default function App() {
           firstRun={profile === null}
           onSave={saveProfile}
         />
-        {profile && (
-          <HiddenTitles
-            marks={marks}
-            onMark={markTitle}
-            profile={profile}
-            savedKeys={new Set(watchlist.map(itemKey))}
-            onToggleSave={toggleSave}
-          />
-        )}
         {profile && <FamilyMembers onLeft={() => setReload((n) => n + 1)} />}
         {authEnabled && <SignOutButton />}
       </>
@@ -283,15 +274,18 @@ export default function App() {
   } else if (tab === "quality" && canReview) {
     body = <Quality config={config} />;
   } else if (tab === "watchlist") {
+    const lists = {
+      marks,
+      onMark: markTitle,
+      profile,
+      savedKeys: new Set(watchlist.map(itemKey)),
+      onToggleSave: toggleSave,
+    };
     body = (
-      <Watchlist
-        items={watchlist}
-        marks={marks}
-        onMark={markTitle}
-        profile={profile}
-        savedKeys={new Set(watchlist.map(itemKey))}
-        onToggleSave={toggleSave}
-      />
+      <>
+        <Watchlist items={watchlist} {...lists} />
+        <HiddenTitles {...lists} />
+      </>
     );
   } else {
     body = (

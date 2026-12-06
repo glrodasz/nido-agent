@@ -382,8 +382,10 @@ const en = {
   },
   hidden: {
     title: "Titles Nido won't suggest",
-    none:
-      "None yet. Press \"Don't suggest…\" on a result to hide it for now or for good. Titles you mark as not liked land here too.",
+    body: "Hidden with \"Don't suggest\" or marked as not liked. Nido leaves them out of every search.",
+    confirmTitle: "Suggest {title} again?",
+    confirmBody: "Nido will show it again in searches and picks.",
+    confirmDislikedBody: "Its \"didn't like it\" marks will be removed and Nido will show it again in searches and picks.",
     groups: {
       always: "Hidden at every age",
       age: "Hidden until a certain age",

@@ -444,8 +444,8 @@ describe("hiddenGroups", () => {
       mark("ever", { ban: { scope: "always", until_age: null, at }, ban_active: true }),
     ]);
     expect(groups.map((g) => [g.reason, g.marks.map((m) => m.key)])).toEqual([
-      ["always", ["ever"]],
       ["age", ["six", "nine"]],
+      ["always", ["ever"]],
       ["disliked", ["no"]],
     ]);
   });
