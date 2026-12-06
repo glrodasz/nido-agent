@@ -272,12 +272,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "pt": "O Nido voltou sem resposta. Tente de novo ou pergunte de outro jeito.",
     },
     "no_theme": {
-        "en": "Nothing about “{themes}” fits your family right now. These are the picks "
-        "without it.",
-        "es": "Nada sobre “{themes}” encaja con tu familia por ahora. Estas son las "
-        "propuestas sin ese tema.",
-        "pt": "Nada sobre “{themes}” combina com sua família por enquanto. Estas são as "
-        "sugestões sem esse tema.",
+        "en": "Nothing on that theme fits your family right now. These are the picks without it.",
+        "es": "Nada de ese tema encaja con tu familia por ahora. Estas son las propuestas sin él.",
+        "pt": "Nada desse tema combina com sua família por enquanto. Estas são as sugestões "
+        "sem ele.",
     },
     "stopped": {
         "en": "The assistant stopped before finishing.",

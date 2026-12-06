@@ -994,7 +994,7 @@ def test_chat_says_when_the_theme_found_nothing():
     c.put("/api/profile", json=PROFILE)
     headers = {"X-Nido-Locale": "es"}
     body = c.post("/api/chat", json={"message": "navidad"}, headers=headers).json()
-    assert body["note"].startswith("Nada sobre “christmas”")
+    assert body["note"].startswith("Nada de ese tema")
     assert body["results"]["results"][0]["title"] == "Paddington 2"
 
 

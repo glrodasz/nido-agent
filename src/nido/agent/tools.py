@@ -54,8 +54,8 @@ ANY_YEAR = 1900
 # Themes one search may ask for, and how long one may be: each is a TMDB keyword lookup.
 MAX_THEMES = 3
 MAX_THEME_CHARS = 40
-# The model writes the themes and the page can show them back, so only words get through: no
-# dots, slashes or symbols a link or an instruction would need.
+# The model writes the themes and they go into a TMDB query and the quality log, so only words
+# get through: no dots, slashes or symbols a link or an instruction would need.
 THEME_NOISE = re.compile(r"[^\w' -]|_")
 
 # Regions one search may cover: each one multiplies the TMDB calls a search makes.

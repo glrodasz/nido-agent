@@ -880,9 +880,9 @@ def create_app(
                 except HTTPException as exc:
                     log.warning("no filter picks for a turn without cards: %s", exc.detail)
             # The theme asked for found nothing, so the cards are the search without it: say so.
-            themes = (results or {}).get("themes_without_matches")
-            if themes and note is None and _has_cards(cards):
-                note = message("no_theme", locale, themes=", ".join(map(str, themes))[:120])
+            unmatched = (results or {}).get("themes_without_matches")
+            if unmatched and note is None and _has_cards(cards):
+                note = message("no_theme", locale)
             if outcome == "ok" and not text and not cards:
                 outcome = "no_answer"
         await log_turn(
