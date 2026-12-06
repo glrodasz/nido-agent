@@ -154,19 +154,6 @@ export default function App() {
     }
   }
 
-  function markListed(m: TitleMark, change: MarkChange) {
-    return markTitle(
-      {
-        media_type: m.title.media_type,
-        tmdb_id: m.title.tmdb_id,
-        title: m.name,
-        year: m.year,
-        poster_url: m.poster_url,
-      },
-      change,
-    );
-  }
-
   async function toggleSave(result: TitleResult) {
     const key = `${result.media_type}:${result.tmdb_id}`;
     try {
@@ -302,7 +289,15 @@ export default function App() {
           firstRun={profile === null}
           onSave={saveProfile}
         />
-        {profile && <HiddenTitles marks={marks} onMark={markListed} />}
+        {profile && (
+          <HiddenTitles
+            marks={marks}
+            onMark={markTitle}
+            profile={profile}
+            savedKeys={new Set(watchlist.map(itemKey))}
+            onToggleSave={toggleSave}
+          />
+        )}
         {profile && <FamilyMembers onLeft={() => setReload((n) => n + 1)} />}
         {authEnabled && <SignOutButton />}
       </>

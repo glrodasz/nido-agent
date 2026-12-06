@@ -7,10 +7,21 @@ interface Props<T> {
   valueText: string;
   tick: (stop: T) => string;
   onChange: (stop: T) => void;
+  // Which side of the thumb the value covers: "below" for an "at most", "above" for an "at least".
+  fill?: "below" | "above";
 }
 
 /** A slider that only lands on fixed stops, with each stop labelled (and tappable) underneath. */
-export default function StopSlider<T>({ id, label, stops, value, valueText, tick, onChange }: Props<T>) {
+export default function StopSlider<T>({
+  id,
+  label,
+  stops,
+  value,
+  valueText,
+  tick,
+  onChange,
+  fill = "below",
+}: Props<T>) {
   const index = Math.max(0, stops.indexOf(value));
   return (
     <div class="filter-field">
@@ -22,7 +33,8 @@ export default function StopSlider<T>({ id, label, stops, value, valueText, tick
       </label>
       <input
         id={id}
-        class="stop-slider"
+        class={`stop-slider stop-fill-${fill}`}
+        style={{ "--at": stops.length > 1 ? index / (stops.length - 1) : 0 }}
         type="range"
         min={0}
         max={stops.length - 1}

@@ -144,7 +144,9 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
 
   return (
     <form class="panel profile" onSubmit={submit}>
-      <h2>{firstRun ? t.profile.firstTitle : t.profile.title}</h2>
+      <h2 class="section-title-icon">
+        <Icon name="home" /> {firstRun ? t.profile.firstTitle : t.profile.title}
+      </h2>
       <p class="muted">{t.profile.intro}</p>
 
       <fieldset class="field children">
@@ -165,7 +167,7 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
         {children.length < MAX_CHILDREN && (
           <button
             type="button"
-            class="btn btn-small child-add"
+            class="btn btn-small btn-with-icon child-add"
             onClick={() => setChildren([...children, { age: NEW_CHILD_AGE, name: "" }])}
           >
             <Icon name="plus" />
@@ -249,6 +251,7 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
           />
           <StopSlider
             id="profile-score"
+            fill="above"
             label={t.finder.minScore}
             stops={SCORE_STOPS}
             value={minImdb}

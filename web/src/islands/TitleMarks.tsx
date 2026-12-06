@@ -84,7 +84,7 @@ export default function TitleMarks({ mark, youngest, baselineAge, onMark }: Prop
           {fmt(t.marks.hiddenNote, { label: banLabel(mark.ban, true) })}{" "}
           <button
             type="button"
-            class="link"
+            class="link link-quiet"
             disabled={busy}
             aria-busy={pending === "undo"}
             onClick={() => change("undo", { ban: null })}
@@ -193,7 +193,12 @@ export default function TitleMarks({ mark, youngest, baselineAge, onMark }: Prop
               {pending === "ban" && <Spinner />}
               {t.marks.hide}
             </button>
-            <button type="button" class="link" disabled={busy} onClick={() => setChoosing(false)}>
+            <button
+              type="button"
+              class="link link-quiet"
+              disabled={busy}
+              onClick={() => setChoosing(false)}
+            >
               {t.marks.cancel}
             </button>
           </div>

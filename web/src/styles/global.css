@@ -497,9 +497,20 @@ input:not([type="checkbox"]) {
   color: var(--text);
 }
 
+/* A chip is the control: its checkbox stays for the keyboard and screen readers, out of sight. */
+.chip {
+  position: relative;
+}
+
 .chip input {
-  accent-color: var(--accent);
-  margin: 0;
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .chip-btn {
@@ -882,13 +893,75 @@ fieldset.filter-field {
 }
 
 /* The thumb lands on fixed stops; ticks sit under each stop, inset by half a thumb. */
-.stop-slider {
-  --thumb: 1.25rem;
+input.stop-slider {
+  --thumb: 1.5rem;
+  /* Where the thumb's centre sits on the track (--at is 0 to 1, set inline). */
+  --pos: calc(1.25rem / 2 + var(--at, 0) * (100% - 1.25rem));
+  --track: linear-gradient(to right, var(--coral) 0 var(--pos), var(--border) var(--pos) 100%);
   width: 100%;
   height: var(--thumb);
   margin: 0.2rem 0 0;
-  accent-color: var(--coral);
+  padding: 0;
+  border: 0;
+  background: none;
   cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* An "at least" value covers the track above the thumb. */
+input.stop-fill-above {
+  --track: linear-gradient(to right, var(--border) 0 var(--pos), var(--coral) var(--pos) 100%);
+}
+
+/* Same track and thumb as .range-slider, so every slider looks alike. */
+.stop-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.stop-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.stop-slider::-webkit-slider-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: calc((4px - 1.25rem) / 2);
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.stop-slider::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  cursor: pointer;
+}
+
+.stop-slider:focus-visible {
+  outline: none;
+}
+
+.stop-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.stop-slider:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--coral);
+  outline-offset: 2px;
 }
 
 .stop-ticks {
@@ -1036,21 +1109,6 @@ fieldset.filter-field {
 
 .chips-small .chip:has(input:checked) {
   color: var(--text);
-}
-
-.chips-small .chip {
-  position: relative;
-}
-
-.chips-small .chip input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.chips-small .chip:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 /* Genre filter chips step through off, include (+, green) and exclude (−, red). */
@@ -1957,14 +2015,83 @@ a.imdb:hover {
   margin-top: 1rem;
 }
 
-.lifted {
+/* Why Nido leaves a title out: one heading per reason, and a pill for what differs per row. */
+.hidden-group + .hidden-group {
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.hidden-group .watchlist {
+  margin-bottom: 0.5rem;
+}
+
+.hidden-why {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.35rem;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--coral-ink);
+}
+
+.hidden-why.why-disliked,
+.hidden-why.why-lifted {
+  color: var(--muted);
+}
+
+.hidden-count {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.why-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-left: 0.5rem;
+  vertical-align: 1px;
+}
+
+.why-pill {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--coral-ink) 35%, var(--border));
+  background: color-mix(in srgb, var(--coral-ink) 9%, var(--surface));
+  color: var(--coral-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.why-pill.why-disliked,
+.why-pill.why-lifted {
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.why-pill.why-lifted {
   font-style: italic;
 }
 
 @media (max-width: 560px) {
-  .hidden-titles .wl-text {
-    flex: 1 1 calc(100% - 46px - 0.75rem);
+  /* On a phone the pills get their own line. */
+  .why-pills {
+    display: flex;
+    margin: 0.2rem 0 0;
   }
+
+  .hidden-titles .wl-item {
+    gap: 0.4rem 0.5rem;
+  }
+
 }
 
 .icon {
@@ -3076,12 +3203,15 @@ a.imdb:hover {
 .child-add {
   justify-self: start;
   margin: 0.5rem 0 0.4rem;
+}
+
+.btn-with-icon {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
 }
 
-.child-add svg {
+.btn-with-icon svg {
   width: 0.9rem;
   height: 0.9rem;
 }
