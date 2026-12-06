@@ -6,6 +6,7 @@ import { posterHue } from "../logic/format";
 import type { RelatedItem, RelatedKind, RelatedList, TitleResult } from "../logic/types";
 import { FamilyTitlesContext, ReplaceCardContext } from "./FamilyTitles";
 import Icon from "./Icon";
+import ScrollRow from "./ScrollRow";
 import Spinner from "./Spinner";
 import TitleCard from "./TitleCard";
 
@@ -155,7 +156,7 @@ export default function RelatedTitles({
                       : t.related.collectionHintPlain
                     : t.related.similarHint}
                 </p>
-                <ol class="related-strip">
+                <ScrollRow class="related-strip">
                   {list.items.map((item, i) => {
                     const badge = flag(item);
                     const dim = item.fit !== "ok" && !item.current;
@@ -200,7 +201,7 @@ export default function RelatedTitles({
                       </li>
                     );
                   })}
-                </ol>
+                </ScrollRow>
               </>
             )}
           </section>
