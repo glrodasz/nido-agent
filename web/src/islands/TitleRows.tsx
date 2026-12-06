@@ -45,7 +45,7 @@ interface Options {
 
 /** Rows of saved or marked titles that open into the title's full card, marks included.
  * `note` sits beside the closed row's year and type; `actions` follow the row and move to the
- * card's footer once it is open. */
+ * card's footer once it is open, unless the card gets its own `cardActions`. */
 export function useTitleRows({ marks, onMark, profile, savedKeys, onToggleSave }: Options) {
   // Opening details is a read, so it never blocks the actions on other rows.
   const [opening, setOpening] = useState<string | null>(null);
@@ -85,7 +85,12 @@ export function useTitleRows({ marks, onMark, profile, savedKeys, onToggleSave }
     setOpen((all) => new Set(all).add(e.key));
   }
 
-  return function row(e: Entry, actions: ComponentChildren, note?: ComponentChildren) {
+  return function row(
+    e: Entry,
+    actions: ComponentChildren,
+    note?: ComponentChildren,
+    cardActions: ComponentChildren = actions,
+  ) {
     const isOpen = open.has(e.key) && details[e.key];
     const meta = [e.year, e.media_type === "tv" ? t.card.series : t.card.movie]
       .filter(Boolean)
@@ -112,7 +117,7 @@ export function useTitleRows({ marks, onMark, profile, savedKeys, onToggleSave }
             onMark={(change) => onMark(info(e), change)}
             footer={
               <>
-                {actions}
+                {cardActions}
                 {hide}
               </>
             }

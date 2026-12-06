@@ -2063,8 +2063,15 @@ a.imdb:hover {
   font-style: italic;
 }
 
+/* One action of one width per row, so every row is the same size in every group. */
+.wl-item > .hidden-act {
+  min-width: 10.5rem;
+  justify-content: center;
+  text-align: center;
+}
+
 @media (max-width: 560px) {
-  /* On a phone the pills get their own line, and both row actions share the next one. */
+  /* On a phone the pills get their own line. */
   .why-pills {
     display: flex;
     margin: 0.2rem 0 0;
@@ -2074,10 +2081,6 @@ a.imdb:hover {
     gap: 0.4rem 0.5rem;
   }
 
-  .hidden-titles .wl-item > .btn-small {
-    padding: 0.25rem 0.6rem;
-    font-size: 0.8rem;
-  }
 }
 
 .icon {

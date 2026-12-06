@@ -31,7 +31,7 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
   const action = (m: TitleMark, id: string, label: string, change: MarkChange) => (
     <button
       type="button"
-      class="btn btn-small"
+      class="btn btn-small hidden-act"
       aria-busy={pending === `${id}:${m.key}`}
       disabled={pending !== null}
       onClick={() => track(`${id}:${m.key}`, () => onMark(info(fromMark(m)), change))}
@@ -41,22 +41,21 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
     </button>
   );
 
-  const actions = (reason: HiddenReason, m: TitleMark) => {
-    if (reason === "disliked") {
-      return action(m, "like", t.hidden.suggestAgain, {
-        disliked_adults: false,
-        disliked_child: false,
-      });
-    }
-    return (
-      <>
-        {reason === "age" && action(m, "always", t.hidden.hideAlways, { ban: { scope: "always" } })}
-        {action(m, "clear", reason === "lifted" ? t.hidden.clear : t.hidden.suggestAgain, {
+  // Every closed row carries one action of one width, so the rows line up across groups; what
+  // only some titles can do ("hide at every age") waits in the open card.
+  const undo = (reason: HiddenReason, m: TitleMark) =>
+    reason === "disliked"
+      ? action(m, "like", t.hidden.suggestAgain, { disliked_adults: false, disliked_child: false })
+      : action(m, "clear", reason === "lifted" ? t.hidden.clear : t.hidden.suggestAgain, {
           ban: null,
-        })}
-      </>
-    );
-  };
+        });
+
+  const cardActions = (reason: HiddenReason, m: TitleMark) => (
+    <>
+      {reason === "age" && action(m, "always", t.hidden.hideAlways, { ban: { scope: "always" } })}
+      {undo(reason, m)}
+    </>
+  );
 
   // The heading says why a group is hidden; a pill adds what differs from row to row.
   const pills = (reason: HiddenReason, m: TitleMark) => {
@@ -98,7 +97,7 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
               <span class="hidden-count">{group.length}</span>
             </h3>
             <ul class="watchlist">
-              {group.map((m) => row(fromMark(m), actions(reason, m), pills(reason, m)))}
+              {group.map((m) => row(fromMark(m), undo(reason, m), pills(reason, m), cardActions(reason, m)))}
             </ul>
           </section>
         ))
