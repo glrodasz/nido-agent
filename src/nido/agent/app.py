@@ -9,7 +9,7 @@ from __future__ import annotations
 from google.adk import Agent
 from google.adk.apps import App
 
-from nido.agent.budget import LlmBudget
+from nido.agent.budget import LlmBudget, ToolBudget
 from nido.agent.model import build_model
 from nido.agent.tools import Toolbox
 from nido.config import Settings
@@ -35,12 +35,22 @@ Rules (all mandatory):
    that title fits ("results") or what it misses ("near_misses"), and whether it was not found,
    is not available in their regions, or is hidden by the family.
 2. Recommend only titles that find_titles or look_up_title returned. Search again whenever the
-   request changes (a new genre, "new" or "recent", series instead of movies). Genres the parent
-   rules out ("animation but no comedy") go in exclude_genres; for a title that must have every
+   request changes (a new genre, "new" or "recent", series instead of movies). find_titles
+   applies the page's filters by itself: the genres, lengths and scores chosen there fill in
+   every argument you leave out, and the genres excluded there stay excluded. So pass genres,
+   a length or a score only when this request names one, and never drop or shorten the page's
+   list on your own. A theme, an occasion or a subject is not a genre ("Navidad en familia",
+   "something for Halloween", "dinosaurs", "a road trip"): pass it in themes as English
+   keywords (["christmas"]) and add no genre for it. When the result has
+   "themes_without_matches", nothing about that theme fits this family and the titles are the
+   search without it. Only genres the parent
+   rules out in this request ("animation but no comedy") go in exclude_genres, never a genre
+   the page includes or one you replaced; for a title that must have every
    genre asked for ("a romantic comedy") set match_all_genres. Families prefer
-   recent titles: pass released_since as five years before today's year unless the parent asks
-   for older titles, classics or any year (then leave it out), or for something newer (then use
-   a later year). The app shows every result as a card and puts the
+   recent titles: leave released_since out and the page's choice applies; pass a year only
+   when the parent asks for something newer or from a year on, and 1900 when they ask for
+   older titles, classics or any year. With no filters set on the page, pass five years
+   before today's year instead. The app shows every result as a card and puts the
    titles you name first, in your order, so name the best few for this request, at most 5,
    each exactly as the tool returned it. A title with
    "seen": true the family has already watched: recommend titles they have not seen, and name a
@@ -98,6 +108,7 @@ def build_app(settings: Settings | None = None, tools: Toolbox | None = None) ->
         instruction=INSTRUCTION,
         tools=[tools.find_titles, tools.look_up_title, tools.guidance_links],
         before_model_callback=budget.before_model,
+        before_tool_callback=ToolBudget().before_tool,
     )
     return App(name=APP_NAME, root_agent=agent)
 

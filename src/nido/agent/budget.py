@@ -1,4 +1,5 @@
-"""Per-turn model call cap, enforced in before_model_callback so it also holds under `adk web`."""
+"""Per-turn caps on model calls and tool calls, enforced in ADK callbacks so they also hold
+under `adk web`."""
 
 from __future__ import annotations
 
@@ -31,4 +32,26 @@ class LlmBudget:
         # least recently used ones.
         while len(self._calls) > MAX_TRACKED_INVOCATIONS:
             del self._calls[next(iter(self._calls))]
+        return None
+
+
+# Tool calls one turn may make. The model call cap does not bound them: one model call can ask
+# for ten look-ups at once ("check these one by one: ..."), each a round of TMDB and OMDb calls.
+MAX_TOOL_CALLS = 6
+
+
+@dataclass
+class ToolBudget:
+    max_calls: int = MAX_TOOL_CALLS
+    _calls: dict[str, int] = field(default_factory=dict)
+
+    def before_tool(self, tool: Any, args: dict[str, Any], tool_context: Any) -> dict | None:
+        """None lets the tool run; past the cap the model gets an error instead of a result."""
+        invocation = str(getattr(tool_context, "invocation_id", "") or "")
+        used = self._calls.pop(invocation, 0)
+        self._calls[invocation] = used + 1
+        while len(self._calls) > MAX_TRACKED_INVOCATIONS:
+            del self._calls[next(iter(self._calls))]
+        if used >= self.max_calls:
+            return {"error": f"Only {self.max_calls} searches per question: answer with these."}
         return None

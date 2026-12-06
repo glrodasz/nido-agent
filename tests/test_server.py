@@ -980,8 +980,22 @@ def test_chat_starts_from_the_page_filters():
     body = c.post("/api/chat", json={"message": "christmas", "filters": filters}).json()
     assert runner.state_deltas[0]["filters"] == "media_type: tv; genres: ['Animation']"
     assert body["from_filters"] is False
+    # find_titles gets them too, so a filter the model leaves out still applies.
+    assert runner.state_deltas[0]["page_filters"] == {"media_type": "tv", "genres": ["Animation"]}
     c.post("/api/chat", json={"message": "christmas"})
     assert runner.state_deltas[1]["filters"] == ""
+    assert runner.state_deltas[1]["page_filters"] is None
+
+
+def test_chat_says_when_the_theme_found_nothing():
+    themed = {**RESULT, "themes_without_matches": ["christmas"]}
+    runner = FakeRunner([event(tool_output=themed), event(text="Paddington 2")])
+    c, _ = client(runner=runner)
+    c.put("/api/profile", json=PROFILE)
+    headers = {"X-Nido-Locale": "es"}
+    body = c.post("/api/chat", json={"message": "navidad"}, headers=headers).json()
+    assert body["note"].startswith("Nada sobre “christmas”")
+    assert body["results"]["results"][0]["title"] == "Paddington 2"
 
 
 def test_chat_that_searched_nothing_shows_the_filter_picks():

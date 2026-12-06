@@ -81,6 +81,7 @@ from nido.agent.tools import (
     GUARD_STATE_KEY,
     HIDDEN_STATE_KEY,
     LOCALE_STATE_KEY,
+    PAGE_FILTERS_STATE_KEY,
     SEEN_STATE_KEY,
     Toolbox,
 )
@@ -456,6 +457,16 @@ def describe_filters(filters: SearchRequest | None) -> str:
     return "; ".join(f"{name}: {value}" for name, value in chosen.items())
 
 
+def page_filters(filters: SearchRequest | None) -> dict[str, Any] | None:
+    """The same filters for find_titles itself, which applies whatever the model leaves out."""
+    if filters is None:
+        return None
+    fields = ("genres", "exclude_genres", "match_all_genres", "min_runtime_min")
+    fields += ("max_runtime_min", "min_imdb_rating", "released_since")
+    chosen = {name: value for name in fields if (value := getattr(filters, name))}
+    return {"media_type": filters.media_type.value, **chosen}
+
+
 def _has_cards(cards: dict[str, Any] | None) -> bool:
     return bool(cards and (cards.get("results") or cards.get("near_misses")))
 
@@ -819,6 +830,7 @@ def create_app(
                         "family": describe_family(profile, request.watching),
                         "today": date.today().isoformat(),
                         "filters": describe_filters(request.filters),
+                        PAGE_FILTERS_STATE_KEY: page_filters(request.filters),
                         # The page's language, so the answer follows the language the family picked.
                         "language": LANGUAGE_NAMES[locale],
                         LOCALE_STATE_KEY: locale,
@@ -867,6 +879,10 @@ def create_app(
                     from_filters = True
                 except HTTPException as exc:
                     log.warning("no filter picks for a turn without cards: %s", exc.detail)
+            # The theme asked for found nothing, so the cards are the search without it: say so.
+            themes = (results or {}).get("themes_without_matches")
+            if themes and note is None and _has_cards(cards):
+                note = message("no_theme", locale, themes=", ".join(map(str, themes))[:120])
             if outcome == "ok" and not text and not cards:
                 outcome = "no_answer"
         await log_turn(
