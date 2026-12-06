@@ -291,7 +291,9 @@ export default function Watchlist({
       )}
       {watched.length > 0 && (
         <>
-          <h2 class="section-title">{t.watchlist.watchedList}</h2>
+          <h2 class="section-title section-title-icon">
+            <Icon name="eye" /> {t.watchlist.watchedList}
+          </h2>
           {list(watched)}
         </>
       )}
