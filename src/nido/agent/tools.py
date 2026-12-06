@@ -60,6 +60,10 @@ THEME_NOISE = re.compile(r"[^\w' -]|_")
 
 # Regions one search may cover: each one multiplies the TMDB calls a search makes.
 MAX_REGIONS = 5
+# Posters one Similar list shows, and how many of TMDB's suggestions are checked to find them.
+SIMILAR_SIZE = 12
+SIMILAR_POOL = 20
+RELATED_KINDS = ("collection", "similar")
 IMDB_ID = re.compile(r"tt\d{5,10}")
 
 
@@ -669,6 +673,133 @@ class Toolbox:
             )
         return _present(ranked, regions, locale)
 
+    async def _related_ids(
+        self, kind: str, media_type: MediaType, tmdb_id: int
+    ) -> tuple[list[int], dict[str, Any]]:
+        """The TMDB ids behind a card's Collection or Similar list, in TMDB's order, and the
+        collection's names. Cached like every TMDB answer."""
+        tmdb, _ = self._clients()
+        if kind == "similar":
+            data, _ = await self._cached(
+                f"tmdb:related:v1:{media_type}:{tmdb_id}",
+                DETAILS_TTL,
+                lambda: tmdb.related_ids(media_type, tmdb_id),
+            )
+            return [i for i in data["ids"] if i != tmdb_id][:SIMILAR_POOL], {}
+        details, _ = await self._details(media_type, tmdb_id)
+        collection_id = (details.get("belongs_to_collection") or {}).get("id")
+        if media_type is not MediaType.MOVIE or not collection_id:
+            return [], {}
+        data, _ = await self._cached(
+            f"tmdb:collection:v1:{collection_id}:{self._settings.language}",
+            DETAILS_TTL,
+            lambda: tmdb.collection(int(collection_id)),
+        )
+        return list(data["ids"]), data
+
+    async def related(
+        self,
+        kind: str,
+        media_type: str,
+        tmdb_id: int,
+        profile: FamilyProfile,
+        hidden: list[str] | None = None,
+        locale: str = "en",
+    ) -> dict[str, Any]:
+        """The posters under a card's Collection or Similar button, judged against the family.
+
+        Similar titles are suggestions, so they follow the search's rules and more: only titles
+        with an official rating at or under the youngest child's age, that can be watched in the
+        family's regions and that the family did not hide. A collection is a fact about the
+        title, so every part shows, in release order, and each one says whether it fits ("ok"),
+        is rated above the youngest ("age"), was hidden by the family ("hidden") or cannot be
+        watched in its regions ("unavailable").
+        """
+        if kind not in RELATED_KINDS:
+            raise ValueError(f"unknown related kind: {kind}")
+        media = MediaType(media_type)
+        regions = clean_regions(profile.regions) or clean_regions(list(self._settings.regions))
+        # Runtime and score limits are search defaults, not safety rules: a sequel that runs ten
+        # minutes over still belongs in its collection. No IMDb lookups either: a list would
+        # spend twenty of them, and the card that opens shows the score.
+        profile = profile.model_copy(
+            update={
+                "regions": regions,
+                "max_runtime_min": None,
+                "min_runtime_min": None,
+                "min_imdb_rating": None,
+            }
+        )
+        ids, meta = await self._related_ids(kind, media, tmdb_id)
+        found = await asyncio.gather(
+            *(self._candidate(media, i, regions) for i in ids), return_exceptions=True
+        )
+        banned = set(hidden or [])
+        items: list[dict[str, Any]] = []
+        for candidate in found:
+            if isinstance(candidate, BaseException):
+                # One title TMDB cannot serve must not cost the whole list.
+                continue
+            title = candidate.title
+            ref = TitleRef(media_type=media, tmdb_id=title.tmdb_id)
+            baseline = age_baseline(candidate.classifications)
+            ranked = assess(candidate, profile)
+            if ref.key in banned:
+                fit = "hidden"
+            elif baseline is not None and baseline.age > profile.youngest:
+                fit = "age"
+            elif ranked is None:
+                fit = "unavailable"
+            else:
+                fit = "ok"
+            if kind == "similar" and (fit != "ok" or baseline is None):
+                continue
+            name, _, _ = title.text(locale)
+            items.append(
+                {
+                    "media_type": media,
+                    "tmdb_id": title.tmdb_id,
+                    "title": name,
+                    "year": title.year,
+                    "poster_url": str(title.poster_url) if title.poster_url else None,
+                    "fit": fit,
+                    "age": baseline.age if baseline else None,
+                    "current": title.tmdb_id == tmdb_id,
+                    "included": bool(ranked and ranked.included),
+                }
+            )
+        if kind == "similar":
+            # What the family already pays for first; TMDB's order inside each group.
+            items.sort(key=lambda i: not i["included"])
+            items = items[:SIMILAR_SIZE]
+        names = meta.get("names") or {}
+        return {"kind": kind, "name": names.get(locale) or meta.get("name") or None, "items": items}
+
+    async def is_related(self, media_type: str, tmdb_id: int, key: str) -> bool:
+        """Whether the title `key` ("movie:12") is on a Collection or Similar list of this title
+        that was already loaded: what lets a poster on such a list open its card. It reads the
+        cache only, so asking costs nothing."""
+        if self._cache is None:
+            return False
+        media = MediaType(media_type)
+        ids: list[int] = []
+        hit = await self._cache.cache_get(f"tmdb:related:v1:{media}:{tmdb_id}", DETAILS_TTL)
+        if hit is not None:
+            ids += hit.data.get("ids") or []
+        details = await self._cache.cache_get(
+            f"tmdb:details:v3:{media}:{tmdb_id}:{self._settings.language}", DETAILS_TTL
+        )
+        collection_id = ((details.data if details else {}).get("belongs_to_collection") or {}).get(
+            "id"
+        )
+        if collection_id:
+            hit = await self._cache.cache_get(
+                f"tmdb:collection:v1:{collection_id}:{self._settings.language}", DETAILS_TTL
+            )
+            if hit is not None:
+                ids += hit.data.get("ids") or []
+        return key in {TitleRef(media_type=media, tmdb_id=i).key for i in ids}
+
     def guidance_links(self, title: str, imdb_id: str | None = None) -> dict[str, Any]:
         """Links to parental guidance sources for one title. Use them to point parents to the
         source; do not claim anything about the content that these links do not support.
@@ -738,6 +869,8 @@ def _present(ranked: Ranked, regions: list[str], locale: str = "en") -> dict[str
         "synopsis": synopsis,
         "poster_url": str(t.poster_url) if t.poster_url else None,
         "trailers": t.trailers,
+        # The card offers its Collection button only for a movie that belongs to one.
+        "collection_id": t.collection_id,
         "imdb": (
             {
                 "score": c.rating.score,

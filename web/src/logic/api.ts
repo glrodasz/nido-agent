@@ -4,6 +4,8 @@ import type {
   AppConfig,
   ChatReply,
   QualityReport,
+  RelatedKind,
+  RelatedList,
   Family,
   MarkChange,
   MediaType,
@@ -102,9 +104,19 @@ export const api = {
   unsave: (mediaType: MediaType, tmdbId: number) =>
     call<{ ok: boolean }>("DELETE", `/watchlist/${mediaType}/${tmdbId}`),
   marks: () => call<{ items: TitleMark[] }>("GET", "/titles").then((r) => r.items),
-  /** One saved or marked title as a full result card, judged against the family profile. */
-  details: (mediaType: MediaType, tmdbId: number) =>
-    call<{ result: TitleResult }>("GET", `/titles/${mediaType}/${tmdbId}`).then((r) => r.result),
+  /** One saved or marked title as a full result card, judged against the family profile. `via`
+   * names the card ("movie:12") whose Collection or Similar list the title was opened from. */
+  details: (mediaType: MediaType, tmdbId: number, via?: string) =>
+    call<{ result: TitleResult }>(
+      "GET",
+      `/titles/${mediaType}/${tmdbId}${via ? `?via=${encodeURIComponent(via)}` : ""}`,
+    ).then((r) => r.result),
+  /** The posters under a card's Collection or Similar button; `age` is the youngest watching. */
+  related: (kind: RelatedKind, mediaType: MediaType, tmdbId: number, age?: number) =>
+    call<RelatedList>(
+      "GET",
+      `/titles/${mediaType}/${tmdbId}/related/${kind}${age === undefined ? "" : `?age=${age}`}`,
+    ),
   mark: (t: TitleInfo, change: MarkChange) =>
     call<{ item: TitleMark }>("PUT", `/titles/${t.media_type}/${t.tmdb_id}`, {
       name: t.title,

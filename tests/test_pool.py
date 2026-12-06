@@ -362,3 +362,90 @@ async def test_find_titles_applies_the_page_filters_from_state():
     assert out["searched_with"]["genres"] == ["Comedy", "Family", "Romance"]
     await box.find_titles("movie", [4], ["netflix"])
     assert seen[1]["genres"] is None and not seen[1]["exclude_genres"]
+
+
+def related_box(
+    ids: dict[str, list[int]],
+    too_old: set[int] = frozenset(),
+    unrated: set[int] = frozenset(),
+    nowhere: set[int] = frozenset(),
+) -> Toolbox:
+    """A toolbox whose Similar and Collection lists are `ids`; titles in `too_old` are rated
+    15+, those in `unrated` have no rating and those in `nowhere` no offer in the region."""
+    box = Toolbox(Settings(tmdb_token="t"))
+
+    async def related_ids(kind, media, tmdb_id):
+        meta = {"name": "Sample Collection", "names": {"es": "Colección de ejemplo"}}
+        return ids.get(kind, []), meta if kind == "collection" else {}
+
+    async def candidate(kind, tmdb_id, regions):
+        if tmdb_id == 404:
+            raise RuntimeError("gone")
+        c = make(
+            tmdb_id,
+            min_age=15 if tmdb_id in too_old else 0,
+            cert=None if tmdb_id in unrated else "Btl",
+        )
+        if tmdb_id in nowhere:
+            c.availability = []
+        return c
+
+    box._related_ids = related_ids
+    box._candidate = candidate
+    return box
+
+
+async def test_similar_titles_keep_only_rated_watchable_titles_the_family_did_not_hide():
+    box = related_box({"similar": [1, 2, 3, 4, 5, 404]}, too_old={2}, unrated={3}, nowhere={4})
+    out = await box.related("similar", "movie", 10, PROFILE, hidden=["movie:5"])
+    assert [i["tmdb_id"] for i in out["items"]] == [1]
+    assert out["items"][0]["fit"] == "ok" and out["name"] is None
+
+
+async def test_a_collection_shows_every_part_in_order_and_says_which_do_not_fit():
+    box = related_box({"collection": [1, 2, 3, 4, 5]}, too_old={2}, unrated={3}, nowhere={4})
+    out = await box.related("collection", "movie", 1, PROFILE, hidden=["movie:5"], locale="es")
+    assert [(i["tmdb_id"], i["fit"]) for i in out["items"]] == [
+        (1, "ok"),
+        (2, "age"),
+        (3, "ok"),
+        (4, "unavailable"),
+        (5, "hidden"),
+    ]
+    assert out["items"][0]["current"] and out["items"][1]["age"] == 15
+    assert out["name"] == "Colección de ejemplo"
+
+
+async def test_related_lists_ignore_the_search_limits_but_never_the_age():
+    strict = PROFILE.model_copy(update={"max_runtime_min": 30, "min_imdb_rating": 9.5})
+    out = await related_box({"similar": [1, 2]}, too_old={2}).related(
+        "similar", "movie", 10, strict
+    )
+    assert [i["tmdb_id"] for i in out["items"]] == [1]
+
+
+async def test_only_titles_on_a_loaded_list_count_as_related():
+    from nido.store import MemoryStore
+
+    store = MemoryStore()
+    box = Toolbox(Settings(tmdb_token="t"), cache=store)
+
+    class Tmdb:
+        async def related_ids(self, media_type, tmdb_id):
+            return {"ids": [5, 6]}
+
+        async def details(self, media_type, tmdb_id):
+            return {"id": tmdb_id, "title": "X", "belongs_to_collection": {"id": 9}}
+
+        async def collection(self, collection_id):
+            return {"name": "Sample Collection", "names": {}, "ids": [1, 2]}
+
+    box._tmdb = Tmdb()
+    assert not await box.is_related("movie", 1, "movie:5")  # nothing loaded yet
+    await box._related_ids("similar", MediaType.MOVIE, 1)
+    assert await box.is_related("movie", 1, "movie:5")
+    assert not await box.is_related("movie", 1, "movie:2")
+    await box._related_ids("collection", MediaType.MOVIE, 1)
+    assert await box.is_related("movie", 1, "movie:2")
+    assert not await box.is_related("movie", 1, "tv:5")
+    assert not await box.is_related("movie", 1, "movie:77")

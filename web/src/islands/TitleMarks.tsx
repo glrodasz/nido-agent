@@ -7,9 +7,97 @@ import Spinner, { usePending } from "./Spinner";
 
 interface Props {
   mark: TitleMark | null;
+  onMark: (change: MarkChange) => Promise<void>;
+}
+
+interface BanProps {
   youngest: number;
   baselineAge: number | null;
   onMark: (change: MarkChange) => Promise<void>;
+  onDone: () => void;
+}
+
+/** Whether "don't suggest" can last until an age: profiles stop at 17, so a 17-year-old's ban
+ * can only be for every age. */
+export const canAgeBan = (youngest: number) => youngest < MAX_CHILD_AGE;
+
+/** How long to hide a title: until the youngest reaches an age, or for every age. Opened by the
+ * card's "Don't suggest" link. */
+export function BanChoice({ youngest, baselineAge, onMark, onDone }: BanProps) {
+  const [scope, setScope] = useState<"age" | "always">(canAgeBan(youngest) ? "age" : "always");
+  const [untilAge, setUntilAge] = useState(() => defaultBanUntil(youngest, baselineAge));
+  const [pending, track] = usePending();
+  const busy = pending !== null;
+  const group = useId();
+  const ages = Array.from({ length: MAX_CHILD_AGE - youngest }, (_, i) => youngest + 1 + i);
+  const change = (key: string, next: MarkChange) =>
+    track(key, async () => {
+      await onMark(next);
+      onDone();
+    });
+  return (
+    <fieldset class="ban-choice">
+      <legend class="sr-only">{t.marks.howLong}</legend>
+      {canAgeBan(youngest) && (
+        <label>
+          <input
+            type="radio"
+            name={group}
+            checked={scope === "age"}
+            onChange={() => setScope("age")}
+          />
+          {t.marks.untilYoungest}{" "}
+          <select
+            value={untilAge}
+            aria-label={t.marks.age}
+            onChange={(e) => {
+              setScope("age");
+              setUntilAge(Number(e.currentTarget.value));
+            }}
+          >
+            {ages.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label>
+        <input
+          type="radio"
+          name={group}
+          checked={scope === "always"}
+          onChange={() => setScope("always")}
+        />
+        {t.marks.anyAge}
+      </label>
+      <div class="actions">
+        <button
+          type="button"
+          class="btn btn-small btn-primary"
+          disabled={busy}
+          aria-busy={pending === "ban"}
+          onClick={() =>
+            change("ban", {
+              ban: scope === "always" ? { scope } : { scope, until_age: untilAge },
+            })
+          }
+        >
+          {pending === "ban" && <Spinner />}
+          {t.marks.hide}
+        </button>
+        <button
+          type="button"
+          class="link link-quiet"
+          disabled={busy}
+          onClick={onDone}
+        >
+          {t.marks.cancel}
+        </button>
+      </div>
+    </fieldset>
+  );
 }
 
 const VOTES = () =>
@@ -31,22 +119,14 @@ const VERDICTS = () =>
     ],
   ] as const;
 
-/** Seen, "on repeat", the two liked / didn't like verdicts and "don't suggest this" for one title. */
-export default function TitleMarks({ mark, youngest, baselineAge, onMark }: Props) {
-  const [choosing, setChoosing] = useState(false);
-  // Profiles stop at 17, so a 17-year-old's ban can only be for every age.
-  const canAgeBan = youngest < MAX_CHILD_AGE;
-  const [scope, setScope] = useState<"age" | "always">(canAgeBan ? "age" : "always");
-  const [untilAge, setUntilAge] = useState(() => defaultBanUntil(youngest, baselineAge));
+/** Seen, "on repeat" and the two liked / didn't like verdicts for one title. "Don't suggest" is
+ * the card's own link (see BanChoice); once a title is hidden, this says so and offers to undo. */
+export default function TitleMarks({ mark, onMark }: Props) {
   const [pending, track] = usePending();
   const busy = pending !== null;
-  const group = useId();
 
   function change(key: string, next: MarkChange) {
-    return track(key, async () => {
-      await onMark(next);
-      setChoosing(false);
-    });
+    return track(key, () => onMark(next));
   }
 
   function toggle(
@@ -97,7 +177,6 @@ export default function TitleMarks({ mark, youngest, baselineAge, onMark }: Prop
     );
   }
 
-  const ages = Array.from({ length: MAX_CHILD_AGE - youngest }, (_, i) => youngest + 1 + i);
   return (
     <div class="marks">
       <div class="mark-row" role="group" aria-label={t.marks.group}>
@@ -115,94 +194,9 @@ export default function TitleMarks({ mark, youngest, baselineAge, onMark }: Prop
             })}
           </span>
         ))}
-        <button
-          type="button"
-          class={choosing ? "key mark key-on" : "key mark"}
-          aria-expanded={choosing}
-          aria-label={t.marks.dontSuggest}
-          title={t.marks.dontSuggest}
-          disabled={busy}
-          onClick={() => setChoosing(!choosing)}
-        >
-          <Icon name="eye-off" />
-          <span class="mark-label">
-            {/* Phones give this button a full row, so it can say what the choice is. */}
-            {canAgeBan ? (
-              <>
-                <span class="dont-short">{t.marks.dontSuggest}</span>
-                <span class="dont-long">{t.marks.dontSuggestLong}</span>
-              </>
-            ) : (
-              t.marks.dontSuggest
-            )}
-          </span>
-        </button>
       </div>
       {(mark?.disliked_adults || mark?.disliked_child) && (
         <p class="muted disliked-note">{t.marks.dislikedNote}</p>
-      )}
-      {choosing && (
-        <fieldset class="ban-choice">
-          <legend class="sr-only">{t.marks.howLong}</legend>
-          {canAgeBan && (
-            <label>
-              <input
-                type="radio"
-                name={group}
-                checked={scope === "age"}
-                onChange={() => setScope("age")}
-              />
-              {t.marks.untilYoungest}{" "}
-              <select
-                value={untilAge}
-                aria-label={t.marks.age}
-                onChange={(e) => {
-                  setScope("age");
-                  setUntilAge(Number(e.currentTarget.value));
-                }}
-              >
-                {ages.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label>
-            <input
-              type="radio"
-              name={group}
-              checked={scope === "always"}
-              onChange={() => setScope("always")}
-            />
-            {t.marks.anyAge}
-          </label>
-          <div class="actions">
-            <button
-              type="button"
-              class="btn btn-small btn-primary"
-              disabled={busy}
-              aria-busy={pending === "ban"}
-              onClick={() =>
-                change("ban", {
-                  ban: scope === "always" ? { scope } : { scope, until_age: untilAge },
-                })
-              }
-            >
-              {pending === "ban" && <Spinner />}
-              {t.marks.hide}
-            </button>
-            <button
-              type="button"
-              class="link link-quiet"
-              disabled={busy}
-              onClick={() => setChoosing(false)}
-            >
-              {t.marks.cancel}
-            </button>
-          </div>
-        </fieldset>
       )}
     </div>
   );

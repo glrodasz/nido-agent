@@ -589,7 +589,11 @@ def create_app(
         from google.adk.sessions import InMemorySessionService
 
         runner = Runner(app=build_app(settings, toolbox), session_service=InMemorySessionService())
-    limits = {"chat": settings.max_chat_turns_per_day, "search": settings.max_searches_per_day}
+    limits = {
+        "chat": settings.max_chat_turns_per_day,
+        "search": settings.max_searches_per_day,
+        "related": settings.max_related_per_day,
+    }
     # Per chat session: every title the tools returned, by key, so later answers get cards.
     session_titles: OrderedDict[tuple[str, str], dict[str, dict[str, Any]]] = OrderedDict()
     # Per family tag: its last answer (log id, time, card keys), so saves and marks on those cards
@@ -1061,11 +1065,17 @@ def create_app(
 
     @app.get("/api/titles/{media_type}/{tmdb_id}")
     async def title_details(
-        media_type: MediaType, tmdb_id: int, family: Family, locale: PageLocale
+        media_type: MediaType,
+        tmdb_id: int,
+        family: Family,
+        locale: PageLocale,
+        via: Annotated[str | None, Query(pattern=r"^(movie|tv):\d{1,10}$")] = None,
     ) -> dict[str, Any]:
         # Opening a title the family saved is not a search: TMDB and OMDb answers are cached,
-        # so it does not count against the daily quota. Only saved or marked titles open, so
-        # the route cannot be used to look up any title without spending searches.
+        # so it does not count against the daily quota. Only saved or marked titles open, and
+        # the posters of a Collection or Similar list (`via` names the card the list belongs
+        # to, and the list itself was counted when it loaded), so the route cannot be used to
+        # look up any title without spending anything.
         profile = await require_profile(family)
         marks = await store.list_marks(family)
         key = TitleRef(media_type=media_type, tmdb_id=tmdb_id).key
@@ -1073,7 +1083,9 @@ def create_app(
             i.title.key for i in await store.list_watchlist(family)
         }
         if key not in known:
-            raise HTTPException(404, "only saved or marked titles open here")
+            via_type, _, via_id = (via or "").partition(":")
+            if not via or not await toolbox.is_related(via_type, int(via_id), key):
+                raise HTTPException(404, "only saved, marked or related titles open here")
         try:
             result = await toolbox.details(media_type.value, tmdb_id, profile, locale)
         except RuntimeError as exc:  # missing TMDB token
@@ -1088,6 +1100,46 @@ def create_app(
             raise HTTPException(502, message("source_down", locale)) from exc
         output = localize_output(with_marks({"results": [result]}, marks, profile), locale) or {}
         return {"result": output["results"][0]}
+
+    @app.get("/api/titles/{media_type}/{tmdb_id}/related/{kind}")
+    async def related_titles(
+        media_type: MediaType,
+        tmdb_id: int,
+        kind: Literal["collection", "similar"],
+        family: Family,
+        locale: PageLocale,
+        age: Annotated[int | None, Query(ge=0, le=MAX_CHILD_AGE + 1)] = None,
+    ) -> dict[str, Any]:
+        """The posters under a card's Collection or Similar button, loaded when it is pressed."""
+        whole_family = profile = await require_profile(family)
+        if age is not None:
+            # Whoever is watching now, as the Find page chose: only a real child's age counts, so
+            # the page can never ask for more than the family's own profile allows.
+            if age not in profile.children_ages:
+                raise HTTPException(422, "age must be one of the family's children")
+            profile = profile.model_copy(update={"children_ages": [age]})
+        await take_quota(family, "related", locale)
+        marks = await store.list_marks(family)
+        try:
+            return await toolbox.related(
+                kind,
+                media_type.value,
+                tmdb_id,
+                profile,
+                # Bans count from the family's youngest, whoever watches tonight.
+                hidden=hidden_keys(marks, whole_family),
+                locale=locale,
+            )
+        except RuntimeError as exc:  # missing TMDB token
+            raise HTTPException(503, str(exc)) from exc
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 404:
+                raise HTTPException(404, "title not found") from exc
+            log.warning("related titles failed: %s", exc)
+            raise HTTPException(502, message("source_down", locale)) from exc
+        except httpx.HTTPError as exc:
+            log.warning("related titles failed: %s", exc)
+            raise HTTPException(502, message("source_down", locale)) from exc
 
     @app.put("/api/titles/{media_type}/{tmdb_id}")
     async def put_mark(
