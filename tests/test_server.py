@@ -941,6 +941,25 @@ def test_daily_picks_build_once_and_are_free():
     assert c.post("/api/search", json={}).json()["quota"]["used"] == 1
 
 
+def test_daily_movie_picks_start_at_40_minutes_like_find():
+    c, toolbox = client(toolbox=DailyToolbox())
+    c.put("/api/profile", json={**PROFILE, "max_runtime_min": 120})
+    c.get("/api/daily")
+    by_kind = {call["media_type"]: call for call in toolbox.calls}
+    assert by_kind["movie"]["min_runtime_min"] == 40  # no 15-minute special among the films
+    assert by_kind["movie"]["max_runtime_min"] == 120
+    assert by_kind["tv"]["min_runtime_min"] is None  # episodes have no minimum
+
+
+def test_daily_movie_picks_are_shorts_when_the_default_length_asks_for_them():
+    c, toolbox = client(toolbox=DailyToolbox())
+    c.put("/api/profile", json={**PROFILE, "max_runtime_min": 30})
+    c.get("/api/daily")
+    movie = next(call for call in toolbox.calls if call["media_type"] == "movie")
+    assert movie["min_runtime_min"] is None
+    assert movie["max_runtime_min"] == 30
+
+
 def test_daily_picks_renew_with_time_not_with_profile_edits(monkeypatch):
     import nido.store
 

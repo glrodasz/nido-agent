@@ -29,7 +29,8 @@ answer 429, and below it they report `quota` ({used, limit}). A family whose own
 NIDO_ALLOWED_EMAILS has no limit (limit null) and still sees what it used.
 
 Today's picks (/api/daily) are one movie search and one series search with the profile's
-defaults, built at most every 12 hours per family; every load in between reads the store's cache.
+defaults (movies from 40 minutes, unless the default length asks for shorts), built at most every
+12 hours per family; every load in between reads the store's cache.
 Time renews them, and so does a change in the children's ages (picks made for an older child must
 not wait); other profile edits wait for the next build, so the picks change at a natural pace. As
 they are built that rarely, they are free: they count against neither the search quota nor the
@@ -128,6 +129,8 @@ DAILY_SIZE = 12
 DAILY_YEARS = 5
 DAILY_TTL = timedelta(hours=12)
 DAILY_KINDS = (MediaType.MOVIE, MediaType.TV)
+# Movies run from 40 minutes; anything shorter is a Short (the same line Find's type switch draws).
+SHORT_MAX_MIN = 40
 
 INVITE_TTL = timedelta(days=7)
 MAX_FAMILY_MEMBERS = 8
@@ -400,7 +403,18 @@ def daily_key(family: str, profile: FamilyProfile, locale: str = "en") -> str:
     children's ages are in it: picks made for an older child must not wait 12 hours. So is the
     page's language, since the picks carry titles and synopses in it."""
     ages = "-".join(str(a) for a in sorted(profile.children_ages))
-    return f"daily:{family}:{ages}:{locale}"
+    return f"daily2:{family}:{ages}:{locale}"
+
+
+def daily_request(kind: MediaType, profile: FamilyProfile, today: date) -> SearchRequest:
+    """The search behind one type's picks: what Find opens on for this profile. Movies start at
+    40 minutes, so a 15-minute special is not handed out as a film; only a family whose default
+    length is 40 minutes or less gets shorts, up to that length. Series have no minimum."""
+    request = SearchRequest(media_type=kind, released_since=today.year - DAILY_YEARS)
+    wants_shorts = bool(profile.max_runtime_min) and profile.max_runtime_min <= SHORT_MAX_MIN
+    if kind is MediaType.MOVIE and not wants_shorts:
+        request.min_runtime_min = SHORT_MAX_MIN
+    return request
 
 
 def daily_picks(
@@ -737,12 +751,7 @@ def create_app(
         else:
             found = await asyncio.gather(
                 *(
-                    find(
-                        profile,
-                        SearchRequest(media_type=kind, released_since=today.year - DAILY_YEARS),
-                        marks,
-                        locale,
-                    )
+                    find(profile, daily_request(kind, profile, today), marks, locale)
                     for kind in DAILY_KINDS
                 )
             )
