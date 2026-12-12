@@ -1982,14 +1982,15 @@ a.imdb:hover {
   padding: 0.1rem 0.3rem;
 }
 
-/* Closes the Watchlist tab, folded: the heading is what opens it. */
-.hidden-titles {
+/* The sections that close the Watchlist tab (seen, then hidden), folded: the heading is what
+   opens each. */
+.fold-section {
   margin-top: 0.5rem;
   padding-top: 1rem;
   border-top: 1px solid var(--border);
 }
 
-.hidden-titles > summary {
+.fold-section > summary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -1998,11 +1999,11 @@ a.imdb:hover {
   border-radius: 8px;
 }
 
-.hidden-titles > summary::-webkit-details-marker {
+.fold-section > summary::-webkit-details-marker {
   display: none;
 }
 
-.hidden-titles > summary .section-title {
+.fold-section > summary .section-title {
   margin: 0;
 }
 
@@ -2013,11 +2014,11 @@ a.imdb:hover {
   transition: transform 150ms;
 }
 
-.hidden-titles[open] > summary .hidden-chev {
+.fold-section[open] > summary .hidden-chev {
   transform: rotate(180deg);
 }
 
-.hidden-titles > p {
+.fold-section > p {
   margin: 0.5rem 0 1rem;
 }
 
@@ -2144,7 +2145,8 @@ a.imdb:hover {
 }
 
 .why-pill.why-disliked,
-.why-pill.why-lifted {
+.why-pill.why-lifted,
+.why-pill.why-seen {
   border-color: var(--border);
   background: var(--surface-2);
   color: var(--muted);

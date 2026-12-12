@@ -1018,7 +1018,7 @@ def create_app(
                         poster_url=item.poster_url,
                         updated_at=item.added_at,
                     )
-                ).model_copy(update={"seen": True})
+                ).model_copy(update={"seen": True, "seen_at": item.added_at})
                 await store.put_mark(family, mark)
                 marks[item.title.key] = mark
             if mark and mark.seen:
@@ -1050,7 +1050,12 @@ def create_app(
         mark = await store.get_mark(family, ref.key)
         if mark and mark.seen:
             mark = mark.model_copy(
-                update={"seen": False, "rewatch": False, "updated_at": datetime.now(UTC)}
+                update={
+                    "seen": False,
+                    "seen_at": None,
+                    "rewatch": False,
+                    "updated_at": datetime.now(UTC),
+                }
             )
             if mark.empty:
                 await store.delete_mark(family, ref.key)
@@ -1175,6 +1180,11 @@ def create_app(
             changes["seen"] = True
         elif changes.get("seen") is False:
             changes["rewatch"] = False
+        # The day it was seen is kept through later marks, and goes when Seen is taken back.
+        if changes.get("seen") and not mark.seen:
+            changes["seen_at"] = now
+        elif changes.get("seen") is False:
+            changes["seen_at"] = None
         # Liked and disliked are one three-way choice per audience: turning one on clears the other.
         for liked, disliked in OPPOSITE_MARKS:
             if changes.get(liked) and changes.get(disliked):

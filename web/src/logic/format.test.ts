@@ -4,6 +4,8 @@ import {
   accessLabel,
   banLabel,
   hiddenGroups,
+  seenDate,
+  seenTitles,
   defaultBanUntil,
   categoryLabel,
   familyLine,
@@ -471,5 +473,52 @@ describe("hiddenGroups", () => {
       ["age", ["both"]],
       ["lifted", ["old"]],
     ]);
+  });
+});
+
+describe("seenTitles", () => {
+  const mark = (key: string, over: Partial<TitleMark>): TitleMark => ({
+    key,
+    title: { media_type: "movie", tmdb_id: 1 },
+    name: key,
+    year: 2020,
+    poster_url: null,
+    seen: true,
+    liked_adults: false,
+    liked_child: false,
+    disliked_adults: false,
+    disliked_child: false,
+    rewatch: false,
+    ban: null,
+    ban_active: false,
+    updated_at: "2026-01-01T00:00:00Z",
+    ...over,
+  });
+
+  it("lists the last one marked seen first, older marks by when they last changed", () => {
+    const marks = [
+      mark("old", { updated_at: "2026-03-01T00:00:00Z" }),
+      mark("first", { seen_at: "2026-02-01T00:00:00Z", updated_at: "2026-06-01T00:00:00Z" }),
+      mark("last", { seen_at: "2026-05-01T00:00:00Z" }),
+    ];
+    expect(seenTitles(marks).map((m) => m.key)).toEqual(["last", "old", "first"]);
+  });
+
+  it("leaves out what sits in another list or is not seen", () => {
+    const marks = [
+      mark("seen", {}),
+      mark("liked", { liked_child: true }),
+      mark("repeat", { rewatch: true }),
+      mark("disliked", { disliked_adults: true }),
+      mark("banned", { ban: { scope: "always", until_age: null, at: "" }, ban_active: true }),
+      mark("unseen", { seen: false, liked_adults: true }),
+    ];
+    expect(seenTitles(marks).map((m) => m.key)).toEqual(["seen", "liked"]);
+  });
+
+  it("dates with the year only once it is another year", () => {
+    const now = new Date("2026-12-12T12:00:00Z");
+    expect(seenDate("2026-12-03T12:00:00Z", now)).toBe("Dec 3");
+    expect(seenDate("2025-12-03T12:00:00Z", now)).toBe("Dec 3, 2025");
   });
 });

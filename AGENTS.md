@@ -50,10 +50,14 @@ shared classes named here instead of writing new look-alikes.
   lives inside the open card.
 - **A title sits in one list only.** The Watchlist tab has two lists: To watch (the card's
   "To watch" button, never called Save) and On repeat. Marking a title Seen takes it off To
-  watch; On repeat marks it Seen too. Seen is one mark on the card, not a list, and no list adds
-  its own "watched" flag or button.
-- **The titles Nido won't suggest close the Watchlist tab** as a folded section (`HiddenTitles`),
-  after the two lists. Its groups go: hidden until an age, hidden at every age, not liked, bans
+  watch; On repeat marks it Seen too. Seen is one mark on the card, and no list adds its own
+  "watched" flag or button.
+- **After the two lists come two folded sections** (`details.fold-section`, closed until
+  pressed): Seen (`SeenTitles`), then the titles Nido won't suggest (`HiddenTitles`), which
+  closes the tab. Seen lists what the family watched and has in no other list (not On repeat,
+  not hidden or disliked), the last one marked first (`seen_at`, the mark's `updated_at` for
+  older marks); its rows carry no action, the open card's Seen mark takes a title off.
+- **The hidden titles' groups go:** hidden until an age, hidden at every age, not liked, bans
   that lifted.
 - **Every horizontal row of posters is a `ScrollRow`** (`web/src/islands/ScrollRow.tsx`), never
   a bare scrolling list. With a mouse it shows an arrow at each edge that has more (a page per

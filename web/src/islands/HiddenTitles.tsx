@@ -116,7 +116,7 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
   const count = groups.reduce((n, g) => n + g.marks.length, 0);
 
   return (
-    <details class="hidden-titles">
+    <details class="fold-section hidden-titles">
       <summary>
         <h2 class="section-title section-title-icon">
           <Icon name="eye-off" /> {t.hidden.title}
