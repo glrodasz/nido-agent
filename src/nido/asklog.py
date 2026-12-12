@@ -69,7 +69,7 @@ class TurnRecorder:
         for call in (get_calls() if callable(get_calls) else None) or []:
             self.tools.append({"name": call.name, "args": _plain(dict(call.args or {}))})
         for response in event.get_function_responses() or []:
-            self._tool_output(response.name, response.response)
+            self.tool_output(response.name, response.response)
         model = getattr(event, "model_version", None)
         usage = getattr(event, "usage_metadata", None)
         if isinstance(model, str) and model:
@@ -80,7 +80,7 @@ class TurnRecorder:
             self.tokens["prompt"] += int(getattr(usage, "prompt_token_count", 0) or 0)
             self.tokens["output"] += int(getattr(usage, "candidates_token_count", 0) or 0)
 
-    def _tool_output(self, name: str, output: Any) -> None:
+    def tool_output(self, name: str, output: Any) -> None:
         # The response belongs to the latest call of that tool still waiting for one.
         call = next(
             (t for t in reversed(self.tools) if t["name"] == name and "found" not in t), None
@@ -92,7 +92,8 @@ class TurnRecorder:
             call["found"] = {}
             return
         results = output.get("results") or []
-        misses = output.get("near_misses") or []
+        # Matches by name that do not fit count with the near misses: both carry what they miss.
+        misses = [*(output.get("near_misses") or []), *(output.get("name_misses") or [])]
         found: dict[str, Any] = {"results": len(results), "near_misses": len(misses)}
         titles = [_title(r) for r in results] + [{**_title(r), "near_miss": True} for r in misses]
         if titles:

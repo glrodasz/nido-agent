@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../logic/api";
+import { copyText } from "../logic/copyText";
 import { askLogText, forWhoLines, listed, modelLine, reactionLines, seconds, when, whose } from "../logic/askLogText";
 import type { AppConfig, AskLog, QualityReport } from "../logic/types";
 import { fmt, formatNumber, plural, t } from "../i18n";
@@ -144,17 +145,28 @@ export default function Quality({ config }: { config: AppConfig }) {
 
 function CopyEntry({ item, services }: { item: AskLog; services: Map<string, string> }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const [manual, setManual] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  const manualRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => manualRef.current?.select(), [manual]);
 
   async function copy() {
     clearTimeout(timer.current);
+    let text: string;
     try {
-      await navigator.clipboard.writeText(askLogText(item, services));
+      text = askLogText(item, services);
+    } catch {
+      setState("failed");
+      return;
+    }
+    if (await copyText(text)) {
       setState("copied");
       timer.current = setTimeout(() => setState("idle"), COPIED_MS);
-    } catch {
+    } else {
+      // Nothing reached the clipboard: the text shows, selected, to copy by hand.
+      setManual(text);
       setState("failed");
     }
   }
@@ -172,6 +184,9 @@ function CopyEntry({ item, services }: { item: AskLog; services: Map<string, str
         <span class="error" role="alert">
           {t.quality.copyFailed}
         </span>
+      )}
+      {state === "failed" && manual !== null && (
+        <textarea ref={manualRef} class="quality-copy-manual" readOnly rows={6} value={manual} aria-label={t.quality.copy} />
       )}
     </div>
   );

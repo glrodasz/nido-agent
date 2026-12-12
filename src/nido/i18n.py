@@ -86,6 +86,20 @@ RULES: list[Rule] = [
         ),
     ),
     (
+        re.compile(r"It is a movie, and your filters are set to series\."),
+        _fixed(
+            "Es una película, y tus filtros buscan series.",
+            "É um filme, e seus filtros buscam séries.",
+        ),
+    ),
+    (
+        re.compile(r"It is a series, and your filters are set to movies\."),
+        _fixed(
+            "Es una serie, y tus filtros buscan películas.",
+            "É uma série, e seus filtros buscam filmes.",
+        ),
+    ),
+    (
         re.compile(r"Rated (\d+)\+, and your youngest is (\d+)\."),
         _fixed(
             "Clasificada {0}+, y el menor tiene {1}.", "Classificação {0}+, e o mais novo tem {1}."
@@ -219,7 +233,7 @@ def localize_output(output: dict[str, Any] | None, locale: str) -> dict[str, Any
         **output,
         **{
             field: [_localize_item(item, locale) for item in output.get(field) or []]
-            for field in ("results", "near_misses")
+            for field in ("results", "near_misses", "name_misses")
             if field in output
         },
         **({"attribution": MESSAGES["attribution"][locale]} if "attribution" in output else {}),

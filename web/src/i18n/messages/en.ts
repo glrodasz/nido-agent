@@ -134,6 +134,8 @@ const en = {
     nearMissNotice:
       "Nothing fits every rule in your profile, so these are the closest. Each one says what it misses.",
     emptyNotice: "Nothing passed the filters. Try fewer genres, a longer runtime or another type.",
+    nameMisses: { one: "{n} match by title", other: "{n} matches by title" },
+    nameMissesBody: "Outside your filters",
     alreadySeen: "Already seen · {n}",
   },
   feedback: {
@@ -219,7 +221,7 @@ const en = {
     note: "Note",
     copy: "Copy",
     copied: "Copied",
-    copyFailed: "Could not copy this entry.",
+    copyFailed: "Could not copy. Select the text below and copy it by hand.",
   },
   quota: {
     chat: { one: "{n} Ask Nido question", other: "{n} Ask Nido questions" },

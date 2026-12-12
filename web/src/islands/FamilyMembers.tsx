@@ -1,3 +1,4 @@
+import { copyText } from "../logic/copyText";
 import { useEffect, useState } from "preact/hooks";
 import { fmt, intlLocale, locale, t } from "../i18n";
 import { localizePath } from "../i18n/locale";
@@ -48,12 +49,8 @@ export default function FamilyMembers({ onLeft }: Props) {
 
   async function copy() {
     if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link.url);
-      setCopied(true);
-    } catch {
-      setError(t.members.copyFailed);
-    }
+    if (await copyText(link.url)) setCopied(true);
+    else setError(t.members.copyFailed);
   }
 
   async function remove(m: FamilyMember) {

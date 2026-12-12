@@ -135,6 +135,8 @@ const pt: Messages = {
       "Nada cumpre todas as regras do seu perfil, então estas são as mais próximas. Cada uma diz o que não cumpre.",
     emptyNotice:
       "Nada passou pelos filtros. Tente menos gêneros, uma duração maior ou outro tipo.",
+    nameMisses: { one: "{n} resultado por título", other: "{n} resultados por título" },
+    nameMissesBody: "Fora dos seus filtros",
     alreadySeen: "Já vistas · {n}",
   },
   feedback: {
@@ -220,7 +222,7 @@ const pt: Messages = {
     note: "Nota",
     copy: "Copiar",
     copied: "Copiado",
-    copyFailed: "Não foi possível copiar esta entrada.",
+    copyFailed: "Não foi possível copiar. Selecione o texto abaixo e copie manualmente.",
   },
   quota: {
     chat: { one: "{n} pergunta ao Nido", other: "{n} perguntas ao Nido" },

@@ -440,3 +440,16 @@ def test_a_movie_knows_its_collection():
     assert parse_title(MediaType.MOVIE, in_one).collection_id == 9
     alone = {**MOVIE, "belongs_to_collection": None}
     assert parse_title(MediaType.MOVIE, alone).collection_id is None
+
+
+@respx.mock
+async def test_name_search_asks_in_the_page_language():
+    route = respx.get(f"{BASE_URL}/search/movie").mock(
+        return_value=httpx.Response(200, json={"results": [{"id": 862558, "title": "Eva y Beba"}]})
+    )
+    client = TmdbClient("t")
+    found = await client.search(MediaType.MOVIE, "eva", "es")
+    assert [t.name for t in found] == ["Eva y Beba"]
+    assert route.calls.last.request.url.params["language"] == "es-MX"
+    await client.search(MediaType.MOVIE, "eva")
+    assert route.calls.last.request.url.params["language"] == "en-US"

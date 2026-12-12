@@ -91,7 +91,7 @@ Deploying your own instance to Cloud Run and Firebase Hosting is covered step by
 | Endpoint | `POST /api/search` | `POST /api/chat` |
 | Model calls | none | at most `NIDO_MAX_LLM_CALLS` (8) per turn |
 | Who writes the criteria | the filter panel, starting from the profile's defaults | Gemini, from the parent's message and the profile |
-| What runs | `Toolbox.search` | the ADK agent, which calls `find_titles` (a shortlist) or `look_up_title` ("is Bluey OK for us?"), both backed by the same search |
+| What runs | `Toolbox.search` | the ADK agent, which calls `find_titles` (a shortlist) or `look_up_title` (a title by name, in any language or only part of it: "is Bluey OK for us?", "eva y beba"), both backed by the same search; a short question is also searched as a name by the server itself |
 | Daily quota per family | 150 searches | 40 turns |
 
 Both return the same card shape, so the web app renders results the same way. In chat the cards

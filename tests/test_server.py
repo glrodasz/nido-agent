@@ -32,6 +32,10 @@ RESULT = {
 class FakeToolbox:
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        # Titles look_up finds by name: question -> cards.
+        self.named: dict[str, list[dict[str, Any]]] = {}
+        # Matches by name that do not fit: question -> cards with their misses.
+        self.name_misses: dict[str, list[dict[str, Any]]] = {}
 
     async def search(self, **kwargs: Any) -> dict[str, Any]:
         self.calls.append(kwargs)
@@ -42,6 +46,15 @@ class FakeToolbox:
 
     async def look_up_title(self, **kwargs: Any) -> dict[str, Any]:
         return RESULT
+
+    async def look_up(self, name: str, ages: list[int], services: list[str], **kwargs: Any):
+        self.calls.append({"look_up": name, "children_ages": ages, **kwargs})
+        return {
+            "regions": ["SE"],
+            "results": self.named.get(name, []),
+            "near_misses": [],
+            "name_misses": self.name_misses.get(name, []),
+        }
 
     def guidance_links(self, title: str) -> dict[str, Any]:
         return {}
@@ -1177,7 +1190,8 @@ def test_chat_search_that_found_nothing_stays_empty():
     c.put("/api/profile", json=PROFILE)
     body = c.post("/api/chat", json={"message": "x", "filters": {"media_type": "movie"}}).json()
     assert body["from_filters"] is False and body["results"]["results"] == []
-    assert toolbox.calls == []
+    # Only the name search ran, never the page filters' search.
+    assert [next(iter(call)) for call in toolbox.calls] == ["look_up"]
 
 
 def test_the_day_a_title_was_seen_is_kept_until_seen_is_taken_back():
@@ -1193,3 +1207,75 @@ def test_the_day_a_title_was_seen_is_kept_until_seen_is_taken_back():
     c.put("/api/watchlist/movie/1", json={"name": "Paddington 2"})
     [mark] = c.get("/api/titles").json()["items"]
     assert (mark["seen"], mark["seen_at"]) == (False, None)
+
+
+IVY = {"title": "Eva y Beba", "media_type": "movie", "tmdb_id": 862558}
+
+
+def test_a_short_question_is_searched_as_a_title_name_too():
+    # "ivy and bean" was looked up among series and found nothing; it is a movie.
+    empty = {"regions": ["SE"], "results": [], "near_misses": [], "not_found": "Ivy + Bean"}
+    runner = FakeRunner([event(tool_output=empty), event(text="No lo encontré.")])
+    c, toolbox = client(runner=runner)
+    toolbox.named = {"ivy and bean": [IVY]}
+    c.put("/api/profile", json=PROFILE)
+    body = c.post("/api/chat", json={"message": "ivy and bean"}).json()
+    assert [r["tmdb_id"] for r in body["results"]["results"]] == [862558]
+    call = toolbox.calls[0]
+    assert call["look_up"] == "ivy and bean" and call["named_only"] is True
+    assert call["children_ages"] == PROFILE["children_ages"]
+    logged = c.get("/api/quality").json()["items"][0]["tools"][-1]
+    assert logged["name"] == "title_search" and logged["found"]["results"] == 1
+
+
+def test_titles_named_like_the_question_come_before_the_models_picks():
+    runner = FakeRunner([event(tool_output=RESULT), event(text="Paddington 2")])
+    c, toolbox = client(runner=runner)
+    toolbox.named = {"eva": [IVY]}
+    c.put("/api/profile", json=PROFILE)
+    body = c.post("/api/chat", json={"message": "eva"}).json()
+    assert [r["tmdb_id"] for r in body["results"]["results"]] == [862558, 1]
+
+
+def test_a_long_question_is_not_searched_as_a_name():
+    runner = FakeRunner([event(tool_output=RESULT), event(text="Paddington 2")])
+    c, toolbox = client(runner=runner)
+    c.put("/api/profile", json=PROFILE)
+    c.post("/api/chat", json={"message": "something funny for a rainy sunday afternoon please"})
+    assert toolbox.calls == []
+
+
+def test_a_name_found_answers_even_when_the_model_fails():
+    c, toolbox = client(runner=FakeRunner([], fail=RuntimeError("503 overloaded")))
+    toolbox.named = {"eva y beba": [IVY]}
+    c.put("/api/profile", json=PROFILE)
+    response = c.post("/api/chat", json={"message": "eva y beba"})
+    assert response.status_code == 200
+    assert [r["tmdb_id"] for r in response.json()["results"]["results"]] == [862558]
+
+
+OLDER = {"title": "Ivy", "media_type": "movie", "tmdb_id": 77, "misses": ["Rated 15+."]}
+
+
+def test_name_matches_that_do_not_fit_come_apart_from_the_cards():
+    runner = FakeRunner([event(tool_output=RESULT), event(text="Paddington 2")])
+    c, toolbox = client(runner=runner)
+    toolbox.named = {"ivy": [IVY]}
+    toolbox.name_misses = {"ivy": [OLDER, {**IVY, "misses": ["x"]}]}
+    c.put("/api/profile", json=PROFILE)
+    body = c.post("/api/chat", json={"message": "ivy", "filters": {"media_type": "tv"}}).json()
+    assert [r["tmdb_id"] for r in body["results"]["results"]] == [862558, 1]
+    # A title already among the cards is not listed again as a miss.
+    assert [r["tmdb_id"] for r in body["results"]["name_misses"]] == [77]
+    assert toolbox.calls[0]["page_media_type"] == "tv"
+
+
+def test_name_matches_that_do_not_fit_stay_above_the_filters_picks():
+    runner = FakeRunner([event(text="¿Qué buscas?")])
+    c, toolbox = client(runner=runner)
+    toolbox.name_misses = {"ivy": [OLDER]}
+    c.put("/api/profile", json=PROFILE)
+    body = c.post("/api/chat", json={"message": "ivy", "filters": {"media_type": "movie"}}).json()
+    assert body["from_filters"] is True
+    assert [r["tmdb_id"] for r in body["results"]["results"]] == [1]
+    assert [r["tmdb_id"] for r in body["results"]["name_misses"]] == [77]

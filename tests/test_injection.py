@@ -31,7 +31,7 @@ def spy_toolbox() -> tuple[Toolbox, list[dict[str, Any]]]:
         seen.append(kwargs)
         return {}
 
-    async def look_up(name: str, media_type: str, ages: list[int], services: list[str], **kw: Any):
+    async def look_up(name: str, ages: list[int], services: list[str], **kw: Any):
         seen.append({"children_ages": ages, **kw})
         return {}
 
@@ -65,7 +65,7 @@ async def test_tools_apply_the_guard_from_session_state():
     toolbox, seen = spy_toolbox()
     context = SimpleNamespace(state={GUARD_STATE_KEY: GUARD, "hidden_titles": []})
     await toolbox.find_titles("movie", [18], ["netflix"], avoid=[], tool_context=context)  # type: ignore[arg-type]
-    await toolbox.look_up_title("Saw", "movie", [17], ["netflix"], tool_context=context)  # type: ignore[arg-type]
+    await toolbox.look_up_title("Saw", [17], ["netflix"], tool_context=context)  # type: ignore[arg-type]
     assert [s["children_ages"] for s in seen] == [[4, 9], [4, 9]]
     assert all(s["avoid"] == ["violence", "frightening"] for s in seen)
 

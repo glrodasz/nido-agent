@@ -17,6 +17,21 @@ The genres Nido offers (profile "Favourite genres" and the Find filters) live in
   movies-only). `tests/test_tmdb.py::test_every_offered_genre_resolves_for_its_media_type`
   checks this, so update it together with `GENRE_TYPES`.
 
+## Search by name
+
+A title's name is part of the search, not only genres and themes.
+
+- `Toolbox.look_up` searches movies and series at once, in the page's language, and returns
+  every match that fits the family, the closest name first. Never make the model or the parent
+  say whether a title is a movie or a series: a wrong guess finds nothing.
+- The server tries every short Ask Nido question (`MAX_NAME_WORDS`) as a name too, beside the
+  model's turn, and puts the titles named like it first (`with_named_first`).
+- Output with `by_name` is already in order: the page never re-sorts it newest first.
+- A match by name that does not fit (rated above the youngest child, rated by no country, or
+  the other kind than the page's Movies/Series filter) never mixes with the cards: it goes in
+  `name_misses`, at most five, which the page shows above the cards in a folded section the
+  parent has to open (`details.fold-section.name-misses`).
+
 ## Languages
 
 Nido speaks English (default, served at `/`), Spanish (`/es`) and Portuguese (`/pt`). The page

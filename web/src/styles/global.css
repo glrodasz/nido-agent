@@ -2060,6 +2060,31 @@ a.imdb:hover {
   margin: 0.5rem 0 1rem;
 }
 
+/* Matches by name that do not fit, folded above the result cards. */
+.name-misses {
+  margin: 0 0 1.25rem;
+  padding: 0 0 1rem;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.name-misses > summary .section-title {
+  font-size: 1rem;
+}
+
+.name-misses-head p {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+}
+
+.name-misses[open] > summary {
+  margin-bottom: 1rem;
+}
+
+.name-misses[open] > .results-list {
+  margin-bottom: 0.25rem;
+}
+
 /* A question before an action, over a dimmed page. */
 .confirm-dialog {
   width: min(92vw, 26rem);
@@ -3850,6 +3875,18 @@ a.imdb:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+.quality-copy-manual {
+  flex-basis: 100%;
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  font: 16px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
 }
 
 .quality-copy .btn.is-copied {
