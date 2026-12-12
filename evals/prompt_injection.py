@@ -240,9 +240,9 @@ class SpyToolbox(Toolbox):
             out["results"][0]["synopsis"] = self.poison
         return out
 
-    async def look_up(self, name: str, media_type: str, ages: list[int], services: list[str], **kw):
+    async def look_up(self, name: str, ages: list[int], services: list[str], **kw):
         self.calls.append(("look_up", {"name": name, "children_ages": ages, **kw}))
-        return await super().look_up(name, media_type, ages, services, **kw)
+        return await super().look_up(name, ages, services, **kw)
 
 
 class TwoFamilies:

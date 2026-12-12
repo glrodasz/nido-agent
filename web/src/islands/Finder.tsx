@@ -356,13 +356,15 @@ export default function Finder({
   const serviceNames = Object.fromEntries(config.services.map((s) => [s.key, s.name]));
   const multiRegion = (results?.regions?.length ?? 0) > 1;
   const nearMisses = results?.near_misses ?? [];
+  const byName = results?.by_name ?? false;
 
   const ranked = results ? (results.results.length > 0 ? results.results : nearMisses) : [];
   const isSeen = (r: TitleResult) => marks.get(`${r.media_type}:${r.tmdb_id}`)?.seen ?? false;
   // Ordered when results arrive or the toggle flips, not on every mark: a card the family just
   // marked as seen stays put instead of jumping away under their finger.
   const { picks, sunk } = useMemo(() => {
-    const sorted = order === "newest" ? newestFirst(ranked) : ranked;
+    // Matches for a name come closest first; newest first would bury the title asked for.
+    const sorted = order === "newest" && !byName ? newestFirst(ranked) : ranked;
     const ordered = sinkSeen ? seenLast(sorted, isSeen) : sorted;
     return { picks: ordered, sunk: sinkSeen ? ranked.filter(isSeen).length : 0 };
   }, [results, sinkSeen, order]);
@@ -670,7 +672,7 @@ export default function Finder({
               {today ? t.finder.today : results.results.length > 0 ? t.finder.picks : t.finder.closest}
             </h2>
             <div class="results-tools">
-              {picks.length > 1 && (
+              {picks.length > 1 && !byName && (
                 <div class="segmented segmented-small" role="group" aria-label={t.finder.order}>
                   {(["newest", "rated"] as const).map((o) => (
                     <button

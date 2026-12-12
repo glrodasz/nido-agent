@@ -3814,6 +3814,18 @@ a.imdb:hover {
   gap: 0.4rem;
 }
 
+.quality-copy-manual {
+  flex-basis: 100%;
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  font: 16px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+}
+
 .quality-copy .btn.is-copied {
   color: var(--ok);
   border-color: currentColor;

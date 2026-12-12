@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from itertools import zip_longest
 from typing import Any
@@ -14,8 +15,9 @@ from google.adk.tools import ToolContext
 
 from nido.catalog import SERVICES_BY_KEY, SYSTEMS
 from nido.config import Settings
-from nido.models import FamilyProfile, GuidanceCategory, MediaType, Rating, TitleRef
+from nido.models import FamilyProfile, GuidanceCategory, MediaType, Rating, Title, TitleRef
 from nido.ranking import (
+    SHORTLIST_SIZE,
     Candidate,
     Ranked,
     age_baseline,
@@ -57,6 +59,12 @@ MAX_THEME_CHARS = 40
 # The model writes the themes and they go into a TMDB query and the quality log, so only words
 # get through: no dots, slashes or symbols a link or an instruction would need.
 THEME_NOISE = re.compile(r"[^\w' -]|_")
+
+# Matches one name lookup reads details for, per media type (TMDB's first page of each), how
+# many near misses it shows when nothing fits, and how long a name may be.
+LOOKUP_POOL = 20
+LOOKUP_MISSES = 3
+MAX_NAME_CHARS = 80
 
 # Regions one search may cover: each one multiplies the TMDB calls a search makes.
 MAX_REGIONS = 5
@@ -128,6 +136,36 @@ def with_page_filters(args: dict[str, Any], page: dict[str, Any] | None) -> dict
         if out.get(name) is None and page.get(name) is not None:
             out[name] = page[name]
     return out
+
+
+def _words(text: str) -> list[str]:
+    """Lowercase words without accents: "Eva y Beba" and "EVA Y BEBÁ" give the same list."""
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    return re.findall(r"[^\W_]+", text.lower())
+
+
+UNRELATED = 3
+
+
+def name_closeness(query: str, title: Title) -> int:
+    """How close a title's name is to what was asked, in any of its languages; lower is closer.
+    0 the very name, 1 a name that starts with it, 2 a name with all its words, 3 the rest
+    (TMDB also matches alternative titles the details do not carry)."""
+    asked = _words(query)
+    names = [title.name, title.original_name or "", *(t.name for t in title.translations.values())]
+    best = UNRELATED
+    for name in names:
+        words = _words(name)
+        if not asked or not words:
+            continue
+        if words == asked:
+            return 0
+        if words[: len(asked)] == asked:
+            best = min(best, 1)
+        elif set(asked) <= set(words):
+            best = min(best, 2)
+    return best
 
 
 def clean_regions(regions: list[str] | None) -> list[str]:
@@ -553,7 +591,6 @@ class Toolbox:
     async def look_up_title(
         self,
         name: str,
-        media_type: str,
         children_ages: list[int],
         services: list[str],
         max_runtime_min: int | None = None,
@@ -562,18 +599,21 @@ class Toolbox:
         regions: list[str] | None = None,
         tool_context: ToolContext | None = None,
     ) -> dict[str, Any]:
-        """Check one title the parent names, e.g. "is Bluey OK for us?". Use it instead of
-        find_titles when the parent asks about a specific movie or series.
+        """Find titles by name, movies and series at once. Use it instead of find_titles
+        whenever the request is, or may be, the name of a movie or series: "is Bluey OK for
+        us?", "eva y beba", "the paddington movies", a single word like "totoro". The name can be
+        in any language (the original or a translated one) and can be only part of the title.
 
         Args:
-            name: the title's name, e.g. "Gabby's Dollhouse".
-            media_type: "movie" or "tv".
+            name: the name as the parent wrote it, e.g. "Gabby's Dollhouse" or "eva y beba".
+                Never translate it and never add words to it.
             children_ages: ages of the children who will watch, e.g. [6, 9].
             services: subscribed services, any of: netflix, disney_plus, hbo_max, prime_video,
                 apple_tv_plus.
-            max_runtime_min: longest acceptable runtime in minutes (episode length for series).
-                For short films ("shorts", "something quick for the little one") use 40.
-            min_imdb_rating: lowest acceptable IMDb score, 0-10.
+            max_runtime_min: longest acceptable runtime in minutes, only when this request
+                names one.
+            min_imdb_rating: lowest acceptable IMDb score, 0-10, only when this request names
+                one.
             avoid: content categories to avoid (same values as find_titles).
             regions: catalog regions, ISO codes like ["SE"]; omit for the family's default.
         """
@@ -581,7 +621,6 @@ class Toolbox:
         guard = tool_context.state.get(GUARD_STATE_KEY) if tool_context else None
         output = await self.look_up(
             name,
-            media_type,
             guarded_ages(children_ages, guard),
             services,
             max_runtime_min=max_runtime_min,
@@ -596,7 +635,6 @@ class Toolbox:
     async def look_up(
         self,
         name: str,
-        media_type: str,
         children_ages: list[int],
         services: list[str],
         max_runtime_min: int | None = None,
@@ -605,10 +643,15 @@ class Toolbox:
         regions: list[str] | None = None,
         hidden: list[str] | None = None,
         locale: str = "en",
+        named_only: bool = False,
     ) -> dict[str, Any]:
-        """look_up_title without the model. The title lands in "results" when it fits the family
-        and in "near_misses", with what it misses, when it does not."""
-        kind = MediaType(media_type)
+        """look_up_title without the model: the movies and series TMDB finds for `name`, which
+        it matches against original and translated titles and against parts of them. The ones
+        that fit the family land in "results", the closest names first; when none fits,
+        "near_misses" holds the closest few with what they miss. Titles the family hid and
+        titles not streaming in its regions never show, only their names ("hidden",
+        "not_available"). `named_only` keeps only titles whose name, in one of its languages,
+        has every word asked for: what the server uses to try a whole question as a name."""
         regions = clean_regions(regions) or clean_regions(list(self._settings.regions))
         profile = FamilyProfile(
             children_ages=children_ages,
@@ -622,26 +665,71 @@ class Toolbox:
             "regions": regions,
             "results": [],
             "near_misses": [],
+            # The cards are matches for a name, closest first: the page keeps this order.
+            "by_name": True,
             "attribution": "Metadata: TMDB. Streaming availability: JustWatch via TMDB.",
         }
+        name = " ".join(name.split())[:MAX_NAME_CHARS]
         tmdb, _ = self._clients()
-        found = await tmdb.search(kind, name)
+        # The parent rarely says, and often does not know, whether a title is a movie or a
+        # series: a guess searched the wrong one and found nothing ("Ivy + Bean" as a series).
+        kinds = (MediaType.MOVIE, MediaType.TV)
+        pages = (
+            await asyncio.gather(*(tmdb.search(kind, name, locale) for kind in kinds))
+            if name
+            else []
+        )
+        # Movies and series take turns, so the best match of each comes first.
+        found = [
+            (kind, page[i])
+            for i in range(LOOKUP_POOL)
+            for kind, page in zip(kinds, pages, strict=False)
+            if i < len(page)
+        ]
         if not found:
             return {**out, "not_found": name}
-        ref = TitleRef(media_type=kind, tmdb_id=found[0].tmdb_id)
-        if ref.key in set(hidden or []):
-            return {
-                **out,
-                "hidden": found[0].name,
-                "note": "The family marked this title Don't suggest: say so, never recommend it.",
-            }
-        candidate = await self._candidate(kind, ref.tmdb_id, regions)
-        await self._rate(candidate)
-        ranked = assess(candidate, profile)
-        if ranked is None:
-            return {**out, "not_available": candidate.title.name}
-        bucket = "near_misses" if ranked.misses else "results"
-        return {**out, bucket: [_present(ranked, regions, locale)]}
+        banned = set(hidden or [])
+        hidden_names = [
+            t.name
+            for kind, t in found
+            if TitleRef(media_type=kind, tmdb_id=t.tmdb_id).key in banned
+        ]
+        candidates = await asyncio.gather(
+            *(
+                self._candidate(kind, t.tmdb_id, regions)
+                for kind, t in found
+                if TitleRef(media_type=kind, tmdb_id=t.tmdb_id).key not in banned
+            )
+        )
+        # Like the search: an IMDb lookup only for titles the family can watch.
+        unrated = profile.model_copy(update={"min_imdb_rating": None})
+        await asyncio.gather(*(self._rate(c) for c in candidates if evaluate(c, unrated)))
+        # TMDB's order is kept inside each closeness tier (the sort is stable).
+        candidates = sorted(candidates, key=lambda c: name_closeness(name, c.title))
+        if named_only:
+            candidates = [c for c in candidates if name_closeness(name, c.title) < UNRELATED]
+        judged = [(c, assess(c, profile)) for c in candidates]
+        exact = [r for c, r in judged if r is not None and name_closeness(name, c.title) == 0]
+        fits = [r for _, r in judged if r is not None and not r.misses]
+        misses = [r for _, r in judged if r is not None and r.misses]
+        unavailable = [c.title.name for c, r in judged if r is None]
+        # A title no country has rated only gets a caution, so it goes after the rated ones:
+        # a name search must not open with an unrated film that happens to share the word.
+        fits = [r for r in fits if r.baseline] + [r for r in fits if not r.baseline]
+        if exact and all(r.misses for r in exact):
+            # The very title asked about does not fit ("is Paddington OK for us?"): what it
+            # misses is the answer, not other titles that share its name.
+            out["near_misses"] = [_present(r, regions, locale) for r in exact[:LOOKUP_MISSES]]
+        elif fits:
+            out["results"] = [_present(r, regions, locale) for r in fits[:SHORTLIST_SIZE]]
+        else:
+            out["near_misses"] = [_present(r, regions, locale) for r in misses[:LOOKUP_MISSES]]
+        if hidden_names:
+            out["hidden"] = hidden_names[0]
+            out["note"] = "The family marked this title Don't suggest: say so, never recommend it."
+        if unavailable and not fits and not misses:
+            out["not_available"] = unavailable[0]
+        return out
 
     async def details(
         self, media_type: str, tmdb_id: int, profile: FamilyProfile, locale: str = "en"

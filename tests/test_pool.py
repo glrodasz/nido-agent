@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from nido.agent import tools as tools_module
 from nido.agent.tools import Toolbox
 from nido.config import Settings
-from nido.models import FamilyProfile, MediaType
+from nido.models import FamilyProfile, MediaType, Title, TitleText
 from test_ranking import make
 
 PROFILE = FamilyProfile(children_ages=[4], services=["netflix"])
@@ -169,7 +169,9 @@ def lookup_box(found: list[int], too_old: set[int]) -> Toolbox:
     box = toolbox({}, too_old, [])
 
     class Tmdb:
-        async def search(self, kind, query):
+        async def search(self, kind, query, locale="en"):
+            if kind is not MediaType.TV:
+                return []
             return [SimpleNamespace(tmdb_id=i, name=f"T{i}") for i in found]
 
     box._clients = lambda: (Tmdb(), None)
@@ -177,34 +179,98 @@ def lookup_box(found: list[int], too_old: set[int]) -> Toolbox:
 
 
 async def test_look_up_puts_a_fitting_title_in_results():
-    result = await lookup_box([7], set()).look_up("x", "tv", [4], ["netflix"], regions=["SE"])
+    result = await lookup_box([7], set()).look_up("x", [4], ["netflix"], regions=["SE"])
     assert [r["tmdb_id"] for r in result["results"]] == [7]
     assert result["near_misses"] == []
 
 
 async def test_look_up_explains_what_a_title_misses():
-    result = await lookup_box([7], {7}).look_up("x", "tv", [4], ["netflix"], regions=["SE"])
+    result = await lookup_box([7], {7}).look_up("x", [4], ["netflix"], regions=["SE"])
     assert result["results"] == []
     assert result["near_misses"][0]["misses"] == ["Rated 15+, and your youngest is 4."]
 
 
 async def test_look_up_reports_missing_and_hidden_titles():
-    missing = await lookup_box([], set()).look_up("x", "tv", [4], ["netflix"])
+    missing = await lookup_box([], set()).look_up("x", [4], ["netflix"])
     assert missing["not_found"] == "x"
-    hidden = await lookup_box([7], set()).look_up("x", "tv", [4], ["netflix"], hidden=["tv:7"])
+    hidden = await lookup_box([7], set()).look_up("x", [4], ["netflix"], hidden=["tv:7"])
     assert hidden["hidden"] == "T7"
 
 
 async def test_look_up_applies_runtime_and_imdb_limits():
     box = lookup_box([7], set())
     result = await box.look_up(
-        "x", "tv", [4], ["netflix"], max_runtime_min=60, min_imdb_rating=8, regions=["SE"]
+        "x", [4], ["netflix"], max_runtime_min=60, min_imdb_rating=8, regions=["SE"]
     )
     assert result["results"] == []
     assert result["near_misses"][0]["misses"] == [
         "Runs 95 min, longer than your 60 min limit.",
         "IMDb 7.5, below your minimum of 8.0.",
     ]
+
+
+def named_box(movies: dict[int, str], series: dict[int, str], too_old: set[int]) -> Toolbox:
+    """A toolbox whose name search finds `movies` and `series` (id -> name)."""
+    box = toolbox({}, too_old, [])
+    names = {**movies, **series}
+
+    class Tmdb:
+        async def search(self, kind, query, locale="en"):
+            found = movies if kind is MediaType.MOVIE else series
+            return [SimpleNamespace(tmdb_id=i, name=n) for i, n in found.items()]
+
+    async def candidate(kind, tmdb_id, regions):
+        c = make(tmdb_id, min_age=15 if tmdb_id in too_old else 0)
+        c.title = Title(
+            media_type=kind,
+            tmdb_id=tmdb_id,
+            name=names[tmdb_id],
+            runtime_min=95,
+            translations={"es": TitleText(name=ES_NAMES.get(tmdb_id, ""))},
+        )
+        return c
+
+    box._clients = lambda: (Tmdb(), None)
+    box._candidate = candidate
+    return box
+
+
+ES_NAMES = {1: "Eva y Beba: Destinadas a la danza", 2: "Eva y Beba"}
+
+
+async def test_look_up_finds_a_movie_and_a_series_without_being_told_which():
+    box = named_box({2: "Ivy + Bean"}, {9: "Ivy and Bean Show"}, set())
+    result = await box.look_up("ivy", [4], ["netflix"], regions=["SE"])
+    assert [(r["media_type"], r["tmdb_id"]) for r in result["results"]] == [("movie", 2), ("tv", 9)]
+
+
+async def test_look_up_puts_the_closest_name_first_in_any_language():
+    box = named_box({1: "Ivy + Bean: Doomed to Dance", 2: "Ivy + Bean", 3: "Evangeline"}, {}, set())
+    result = await box.look_up("eva y beba", [4], ["netflix"], regions=["SE"], locale="es")
+    assert [r["tmdb_id"] for r in result["results"]] == [2, 1, 3]
+    assert result["results"][0]["title"] == "Eva y Beba"
+
+
+async def test_look_up_named_only_keeps_titles_with_every_word_asked():
+    box = named_box({1: "Ivy + Bean: Doomed to Dance", 2: "Ivy + Bean", 3: "Evangeline"}, {}, set())
+    result = await box.look_up("beba", [4], ["netflix"], regions=["SE"], named_only=True)
+    assert [r["tmdb_id"] for r in result["results"]] == [1, 2]
+    nothing = await box.look_up("something funny", [4], ["netflix"], named_only=True)
+    assert nothing["results"] == [] and nothing["near_misses"] == []
+
+
+async def test_look_up_shows_near_misses_only_when_nothing_fits():
+    box = named_box({1: "Ivy League", 2: "Ivy + Bean"}, {}, {1})
+    result = await box.look_up("ivy", [4], ["netflix"], regions=["SE"])
+    assert [r["tmdb_id"] for r in result["results"]] == [2]
+    assert result["near_misses"] == []
+
+
+async def test_look_up_skips_a_hidden_match_and_keeps_the_others():
+    box = named_box({1: "Ivy", 2: "Ivy + Bean"}, {}, set())
+    result = await box.look_up("ivy", [4], ["netflix"], regions=["SE"], hidden=["movie:1"])
+    assert [r["tmdb_id"] for r in result["results"]] == [2]
+    assert result["hidden"] == "Ivy"
 
 
 async def test_details_judge_a_known_title_against_the_profile():
@@ -449,3 +515,12 @@ async def test_only_titles_on_a_loaded_list_count_as_related():
     assert await box.is_related("movie", 1, "movie:2")
     assert not await box.is_related("movie", 1, "tv:5")
     assert not await box.is_related("movie", 1, "movie:77")
+
+
+async def test_look_up_answers_with_what_the_very_title_asked_about_misses():
+    # "is Ivy OK for us?": the film named exactly so is rated older; a namesake must not hide it.
+    box = named_box({1: "Ivy", 2: "Ivy + Bean"}, {}, {1})
+    result = await box.look_up("ivy", [4], ["netflix"], regions=["SE"])
+    assert result["results"] == []
+    assert [r["tmdb_id"] for r in result["near_misses"]] == [1]
+    assert result["by_name"] is True

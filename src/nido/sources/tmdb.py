@@ -131,9 +131,17 @@ class TmdbClient:
         data = await self._get(f"/discover/{media_type}", **params)
         return [parse_title(media_type, item) for item in data.get("results", [])]
 
-    async def search(self, media_type: MediaType, query: str) -> list[Title]:
-        """Titles matching a name, best match first."""
-        data = await self._get(f"/search/{media_type}", query=query, include_adult="false")
+    async def search(self, media_type: MediaType, query: str, locale: str = "en") -> list[Title]:
+        """Titles matching a name, best match first. TMDB matches original and translated
+        names whatever the language asked for, but ranks a short query by the names in that
+        language: "eva" finds "Eva y Beba" (Ivy + Bean) on the first page only in Spanish."""
+        country = (TEXT_LANGUAGES.get(locale) or (None,))[0]
+        data = await self._get(
+            f"/search/{media_type}",
+            query=query,
+            include_adult="false",
+            language=f"{locale}-{country}" if country else None,
+        )
         return [parse_title(media_type, item) for item in data.get("results", [])]
 
     async def keywords(self, query: str) -> dict[str, int]:

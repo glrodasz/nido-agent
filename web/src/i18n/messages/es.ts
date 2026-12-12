@@ -220,7 +220,7 @@ const es: Messages = {
     note: "Nota",
     copy: "Copiar",
     copied: "Copiado",
-    copyFailed: "No se pudo copiar esta entrada.",
+    copyFailed: "No se pudo copiar. Selecciona el texto de abajo y cópialo a mano.",
   },
   quota: {
     chat: { one: "{n} pregunta a Nido", other: "{n} preguntas a Nido" },

@@ -109,6 +109,8 @@ export interface SearchResult {
   results: TitleResult[];
   // The closest titles that break the profile, sent only when results is empty.
   near_misses?: TitleResult[];
+  /** True when the cards are matches for a title's name, closest first: never re-sorted. */
+  by_name?: boolean;
   attribution: string;
   // The family's searches today, on /api/search (today's picks are free and never carry it).
   quota?: Quota;

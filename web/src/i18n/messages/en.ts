@@ -219,7 +219,7 @@ const en = {
     note: "Note",
     copy: "Copy",
     copied: "Copied",
-    copyFailed: "Could not copy this entry.",
+    copyFailed: "Could not copy. Select the text below and copy it by hand.",
   },
   quota: {
     chat: { one: "{n} Ask Nido question", other: "{n} Ask Nido questions" },

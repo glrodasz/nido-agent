@@ -325,6 +325,10 @@ def describe_family(profile: FamilyProfile | None, watching: list[int] | None = 
 
 # Tools whose output the web app shows as title cards.
 TITLE_TOOLS = ("find_titles", "look_up_title")
+# The server's own search of a short question as a title's name, as the quality log names it.
+NAME_SEARCH = "title_search"
+# The model's turn has already taken its time when this is awaited; hosting cuts at 60 s.
+NAME_SEARCH_SECONDS = 8
 
 
 def _find_titles_outputs(event: Any) -> list[dict[str, Any]]:
@@ -396,6 +400,29 @@ def chat_cards(
     if fits:
         return {**base, "results": (fits + rest)[:MAX_CARDS], "near_misses": []}
     return {**base, "results": rest[:MAX_CARDS], "near_misses": named[:MAX_CARDS]}
+
+
+# A question this short may be a title's name ("eva y beba", "totoro"), so it is searched as one
+# too, whatever the model makes of it.
+MAX_NAME_WORDS = 6
+
+
+def may_be_a_name(question: str) -> bool:
+    return 0 < len(question.split()) <= MAX_NAME_WORDS
+
+
+def with_named_first(
+    cards: dict[str, Any] | None, named: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """The turn's cards with the titles named like the question ahead of them. A title that
+    fits by name replaces near misses, as in chat_cards."""
+    found = (named or {}).get("results") or []
+    if not found:
+        return cards
+    picked = {_key(n) for n in found}
+    rest = [r for r in (cards or {}).get("results") or [] if _key(r) not in picked]
+    base = cards or {"regions": (named or {}).get("regions") or [], "attribution": ""}
+    return {**base, "results": (found + rest)[:MAX_CARDS], "near_misses": [], "by_name": True}
 
 
 def daily_key(family: str, profile: FamilyProfile, locale: str = "en") -> str:
@@ -694,6 +721,26 @@ def create_app(
             log.warning("search failed: %s", exc)
             raise HTTPException(502, message("source_down", locale)) from exc
 
+    async def named_like(
+        question: str, profile: FamilyProfile, request: ChatRequest, hidden: list[str], locale: str
+    ) -> dict[str, Any] | None:
+        """Titles named like the question, in any language, that fit the family; None when the
+        sources fail (the model's own search still answers)."""
+        try:
+            return await toolbox.look_up(
+                question,
+                watching_ages(profile, request.watching),
+                profile.services,
+                avoid=[c.value for c in profile.avoid_categories],
+                regions=profile.regions,
+                hidden=hidden,
+                locale=locale,
+                named_only=True,
+            )
+        except (RuntimeError, httpx.HTTPError) as exc:
+            log.warning("title search failed: %s", exc)
+            return None
+
     @app.get("/api/health")
     async def health() -> dict[str, Any]:
         return {"ok": True}
@@ -830,6 +877,13 @@ def create_app(
             previous = None
         outcome, failure, text, cards = "ok", None, "", None
         from_filters = False
+        # Runs beside the model's turn: a name finds its titles even when the model takes the
+        # words for something else or looks among series for a movie.
+        by_name = (
+            asyncio.create_task(named_like(request.message, profile, request, hidden, locale))
+            if profile and may_be_a_name(request.message)
+            else None
+        )
         try:
             async with asyncio.timeout(CHAT_TURN_SECONDS):
                 async for event in runner.run_async(
@@ -878,9 +932,26 @@ def create_app(
                 outcome = "busy"
             else:
                 note = message("stopped", locale)
+        named = None
+        if by_name is not None:
+            try:
+                async with asyncio.timeout(NAME_SEARCH_SECONDS):
+                    named = await by_name
+            except TimeoutError:
+                log.warning("title search ran past %s s", NAME_SEARCH_SECONDS)
+        if named and named.get("results") and outcome in {"too_slow", "busy"}:
+            # The model failed but the name was found: that answers the question.
+            outcome, failure = "partial", failure or outcome
         if outcome not in {"too_slow", "busy"}:
             text = safe_links("\n\n".join(reply).strip(), known)
-            cards = with_marks(chat_cards(text, results, known), marks, profile)
+            answered = chat_cards(text, results, known)
+            shown = {_key(r) for r in (answered or {}).get("results") or []}
+            # Logged only when it adds a card: most short questions are not a name, and the
+            # model's own look-up usually finds the same titles.
+            if any(_key(n) not in shown for n in (named or {}).get("results") or []):
+                recorder.tools.append({"name": NAME_SEARCH, "args": {"name": request.message}})
+                recorder.tool_output(NAME_SEARCH, named)
+            cards = with_marks(with_named_first(answered, named), marks, profile)
             # The page shows cards, never the text: a turn that searched nothing (a question back,
             # a polite no) gets the picks the page's filters find, so there is always something to
             # show. A search that ran and found nothing stays empty: that is its answer.
