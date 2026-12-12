@@ -63,7 +63,14 @@ THEME_NOISE = re.compile(r"[^\w' -]|_")
 # Matches one name lookup reads details for, per media type (TMDB's first page of each), how
 # many near misses it shows when nothing fits, and how long a name may be.
 LOOKUP_POOL = 20
-LOOKUP_MISSES = 3
+LOOKUP_MISSES = 5
+# What a name match misses when it is the other kind than the page's filters ask for, and when
+# no country has rated it; nido.i18n translates both.
+OTHER_KIND = {
+    MediaType.MOVIE: "It is a movie, and your filters are set to series.",
+    MediaType.TV: "It is a series, and your filters are set to movies.",
+}
+UNRATED = "No official age rating found in any reference country."
 MAX_NAME_CHARS = 80
 
 # Regions one search may cover: each one multiplies the TMDB calls a search makes.
@@ -619,6 +626,7 @@ class Toolbox:
         """
         hidden = tool_context.state.get(HIDDEN_STATE_KEY, []) if tool_context else []
         guard = tool_context.state.get(GUARD_STATE_KEY) if tool_context else None
+        page = tool_context.state.get(PAGE_FILTERS_STATE_KEY) if tool_context else None
         output = await self.look_up(
             name,
             guarded_ages(children_ages, guard),
@@ -629,6 +637,7 @@ class Toolbox:
             regions=regions,
             hidden=hidden,
             locale=tool_context.state.get(LOCALE_STATE_KEY, "en") if tool_context else "en",
+            page_media_type=(page or {}).get("media_type"),
         )
         return tag_seen(output, tool_context.state.get(SEEN_STATE_KEY, []) if tool_context else [])
 
@@ -644,14 +653,18 @@ class Toolbox:
         hidden: list[str] | None = None,
         locale: str = "en",
         named_only: bool = False,
+        page_media_type: str | None = None,
     ) -> dict[str, Any]:
         """look_up_title without the model: the movies and series TMDB finds for `name`, which
         it matches against original and translated titles and against parts of them. The ones
-        that fit the family land in "results", the closest names first; when none fits,
-        "near_misses" holds the closest few with what they miss. Titles the family hid and
-        titles not streaming in its regions never show, only their names ("hidden",
-        "not_available"). `named_only` keeps only titles whose name, in one of its languages,
-        has every word asked for: what the server uses to try a whole question as a name."""
+        that fit the family land in "results", the closest names first. Matches by name that do
+        not fit land in "name_misses", each with what it misses: rated above the youngest
+        child, rated by no country, over a limit asked for, or the other kind than
+        `page_media_type` (the page's Movies or Series filter); the page folds them away.
+        Titles the family hid and titles not streaming in its regions never show, only their
+        names ("hidden", "not_available"). `named_only` keeps only titles whose name, in one
+        of its languages, has every word asked for: what the server uses to try a whole
+        question as a name."""
         regions = clean_regions(regions) or clean_regions(list(self._settings.regions))
         profile = FamilyProfile(
             children_ages=children_ages,
@@ -708,26 +721,41 @@ class Toolbox:
         candidates = sorted(candidates, key=lambda c: name_closeness(name, c.title))
         if named_only:
             candidates = [c for c in candidates if name_closeness(name, c.title) < UNRELATED]
-        judged = [(c, assess(c, profile)) for c in candidates]
-        exact = [r for c, r in judged if r is not None and name_closeness(name, c.title) == 0]
-        fits = [r for _, r in judged if r is not None and not r.misses]
-        misses = [r for _, r in judged if r is not None and r.misses]
-        unavailable = [c.title.name for c, r in judged if r is None]
-        # A title no country has rated only gets a caution, so it goes after the rated ones:
-        # a name search must not open with an unrated film that happens to share the word.
-        fits = [r for r in fits if r.baseline] + [r for r in fits if not r.baseline]
-        if exact and all(r.misses for r in exact):
-            # The very title asked about does not fit ("is Paddington OK for us?"): what it
-            # misses is the answer, not other titles that share its name.
-            out["near_misses"] = [_present(r, regions, locale) for r in exact[:LOOKUP_MISSES]]
-        elif fits:
-            out["results"] = [_present(r, regions, locale) for r in fits[:SHORTLIST_SIZE]]
-        else:
-            out["near_misses"] = [_present(r, regions, locale) for r in misses[:LOOKUP_MISSES]]
+        other = MediaType(page_media_type) if page_media_type in set(MediaType) else None
+        fits: list[dict[str, Any]] = []
+        missing: list[dict[str, Any]] = []
+        unavailable: list[str] = []
+        for c in candidates:
+            ranked = assess(c, profile)
+            if ranked is None:
+                unavailable.append(c.title.name)
+                continue
+            card = _present(ranked, regions, locale)
+            misses = [
+                *(
+                    [OTHER_KIND[c.title.media_type]]
+                    if other not in (None, c.title.media_type)
+                    else []
+                ),
+                *([] if ranked.baseline else [UNRATED]),
+                *ranked.misses,
+            ]
+            if not misses:
+                fits.append(card)
+            # A name that only shares a word is no match worth folding away.
+            elif name_closeness(name, c.title) < UNRELATED:
+                cautions = [x for x in card["cautions"] if x != UNRATED]
+                missing.append({**card, "misses": misses, "cautions": cautions})
+        out["results"] = fits[:SHORTLIST_SIZE]
+        # A title that only is the other kind suits the family: it goes before the ones rated
+        # older or not rated, so the few that show are the ones worth opening.
+        kinds_only = set(OTHER_KIND.values())
+        missing.sort(key=lambda card: not set(card["misses"]) <= kinds_only)
+        out["name_misses"] = missing[:LOOKUP_MISSES]
         if hidden_names:
             out["hidden"] = hidden_names[0]
             out["note"] = "The family marked this title Don't suggest: say so, never recommend it."
-        if unavailable and not fits and not misses:
+        if unavailable and not fits and not missing:
             out["not_available"] = unavailable[0]
         return out
 
@@ -934,7 +962,9 @@ def tag_seen(output: dict[str, Any], seen: list[str]) -> dict[str, Any]:
 
     return {
         **output,
-        **{f: tagged(output[f]) for f in ("results", "near_misses") if output.get(f)},
+        **{
+            f: tagged(output[f]) for f in ("results", "near_misses", "name_misses") if output.get(f)
+        },
     }
 
 

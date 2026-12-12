@@ -134,6 +134,8 @@ const en = {
     nearMissNotice:
       "Nothing fits every rule in your profile, so these are the closest. Each one says what it misses.",
     emptyNotice: "Nothing passed the filters. Try fewer genres, a longer runtime or another type.",
+    nameMisses: { one: "{n} match by title that doesn't meet your filters", other: "{n} matches by title that don't meet your filters" },
+    nameMissesBody: "Each one says what it doesn't meet.",
     alreadySeen: "Already seen · {n}",
   },
   feedback: {

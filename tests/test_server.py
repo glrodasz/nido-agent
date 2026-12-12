@@ -34,6 +34,8 @@ class FakeToolbox:
         self.calls: list[dict[str, Any]] = []
         # Titles look_up finds by name: question -> cards.
         self.named: dict[str, list[dict[str, Any]]] = {}
+        # Matches by name that do not fit: question -> cards with their misses.
+        self.name_misses: dict[str, list[dict[str, Any]]] = {}
 
     async def search(self, **kwargs: Any) -> dict[str, Any]:
         self.calls.append(kwargs)
@@ -47,7 +49,12 @@ class FakeToolbox:
 
     async def look_up(self, name: str, ages: list[int], services: list[str], **kwargs: Any):
         self.calls.append({"look_up": name, "children_ages": ages, **kwargs})
-        return {"regions": ["SE"], "results": self.named.get(name, []), "near_misses": []}
+        return {
+            "regions": ["SE"],
+            "results": self.named.get(name, []),
+            "near_misses": [],
+            "name_misses": self.name_misses.get(name, []),
+        }
 
     def guidance_links(self, title: str) -> dict[str, Any]:
         return {}
@@ -1227,3 +1234,30 @@ def test_a_name_found_answers_even_when_the_model_fails():
     response = c.post("/api/chat", json={"message": "eva y beba"})
     assert response.status_code == 200
     assert [r["tmdb_id"] for r in response.json()["results"]["results"]] == [862558]
+
+
+OLDER = {"title": "Ivy", "media_type": "movie", "tmdb_id": 77, "misses": ["Rated 15+."]}
+
+
+def test_name_matches_that_do_not_fit_come_apart_from_the_cards():
+    runner = FakeRunner([event(tool_output=RESULT), event(text="Paddington 2")])
+    c, toolbox = client(runner=runner)
+    toolbox.named = {"ivy": [IVY]}
+    toolbox.name_misses = {"ivy": [OLDER, {**IVY, "misses": ["x"]}]}
+    c.put("/api/profile", json=PROFILE)
+    body = c.post("/api/chat", json={"message": "ivy", "filters": {"media_type": "tv"}}).json()
+    assert [r["tmdb_id"] for r in body["results"]["results"]] == [862558, 1]
+    # A title already among the cards is not listed again as a miss.
+    assert [r["tmdb_id"] for r in body["results"]["name_misses"]] == [77]
+    assert toolbox.calls[0]["page_media_type"] == "tv"
+
+
+def test_name_matches_that_do_not_fit_stay_above_the_filters_picks():
+    runner = FakeRunner([event(text="¿Qué buscas?")])
+    c, toolbox = client(runner=runner)
+    toolbox.name_misses = {"ivy": [OLDER]}
+    c.put("/api/profile", json=PROFILE)
+    body = c.post("/api/chat", json={"message": "ivy", "filters": {"media_type": "movie"}}).json()
+    assert body["from_filters"] is True
+    assert [r["tmdb_id"] for r in body["results"]["results"]] == [1]
+    assert [r["tmdb_id"] for r in body["results"]["name_misses"]] == [77]

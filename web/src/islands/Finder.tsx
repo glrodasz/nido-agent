@@ -357,11 +357,26 @@ export default function Finder({
   const multiRegion = (results?.regions?.length ?? 0) > 1;
   const nearMisses = results?.near_misses ?? [];
   const byName = results?.by_name ?? false;
+  const nameMisses = results?.name_misses ?? [];
 
   const ranked = results ? (results.results.length > 0 ? results.results : nearMisses) : [];
   const isSeen = (r: TitleResult) => marks.get(`${r.media_type}:${r.tmdb_id}`)?.seen ?? false;
   // Ordered when results arrive or the toggle flips, not on every mark: a card the family just
   // marked as seen stays put instead of jumping away under their finger.
+  const card = (r: TitleResult) => (
+    <TitleCard
+      key={`${r.media_type}:${r.tmdb_id}`}
+      result={r}
+      services={profile.services}
+      showRegion={multiRegion}
+      saved={savedKeys.has(`${r.media_type}:${r.tmdb_id}`)}
+      onToggleSave={onToggleSave}
+      mark={marks.get(`${r.media_type}:${r.tmdb_id}`) ?? null}
+      youngest={Math.min(...profile.children_ages)}
+      watchingYoungest={youngestOf(watchingAges(profile, judgedFor))}
+      onMark={(change) => onMark(r, change)}
+    />
+  );
   const { picks, sunk } = useMemo(() => {
     // Matches for a name come closest first; newest first would bury the title asked for.
     const sorted = order === "newest" && !byName ? newestFirst(ranked) : ranked;
@@ -726,23 +741,27 @@ export default function Finder({
                 : t.finder.emptyNotice}
             </p>
           )}
+          {nameMisses.length > 0 && (
+            <details class="fold-section name-misses">
+              <summary>
+                <h3 class="section-title section-title-icon">
+                  <Icon name="eye-off" /> {plural(nameMisses.length, t.finder.nameMisses)}
+                </h3>
+                <span class="hidden-chev">
+                  <Icon name="chevron-down" />
+                </span>
+              </summary>
+              <p class="muted">{t.finder.nameMissesBody}</p>
+              <div class="results-list">{nameMisses.map((r) => card(r))}</div>
+            </details>
+          )}
           <div class="results-list" ref={picksList}>
           {picks.map((r, i) => (
             <Fragment key={`${r.media_type}:${r.tmdb_id}`}>
               {sunk > 0 && i === firstSunk && (
                 <p class="eyebrow seen-divider">{fmt(t.finder.alreadySeen, { n: sunk })}</p>
               )}
-              <TitleCard
-                result={r}
-                services={profile.services}
-                showRegion={multiRegion}
-                saved={savedKeys.has(`${r.media_type}:${r.tmdb_id}`)}
-                onToggleSave={onToggleSave}
-                mark={marks.get(`${r.media_type}:${r.tmdb_id}`) ?? null}
-                youngest={Math.min(...profile.children_ages)}
-                watchingYoungest={youngestOf(watchingAges(profile, judgedFor))}
-                onMark={(change) => onMark(r, change)}
-              />
+              {card(r)}
             </Fragment>
           ))}
           </div>

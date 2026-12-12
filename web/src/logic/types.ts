@@ -109,6 +109,9 @@ export interface SearchResult {
   results: TitleResult[];
   // The closest titles that break the profile, sent only when results is empty.
   near_misses?: TitleResult[];
+  /** Matches for a title's name that do not fit the family or the page's filters, each with
+   * its `misses`; shown folded above the cards. */
+  name_misses?: TitleResult[];
   /** True when the cards are matches for a title's name, closest first: never re-sorted. */
   by_name?: boolean;
   attribution: string;

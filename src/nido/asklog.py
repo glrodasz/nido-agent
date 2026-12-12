@@ -92,7 +92,8 @@ class TurnRecorder:
             call["found"] = {}
             return
         results = output.get("results") or []
-        misses = output.get("near_misses") or []
+        # Matches by name that do not fit count with the near misses: both carry what they miss.
+        misses = [*(output.get("near_misses") or []), *(output.get("name_misses") or [])]
         found: dict[str, Any] = {"results": len(results), "near_misses": len(misses)}
         titles = [_title(r) for r in results] + [{**_title(r), "near_miss": True} for r in misses]
         if titles:

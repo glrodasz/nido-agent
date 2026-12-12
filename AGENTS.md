@@ -27,6 +27,10 @@ A title's name is part of the search, not only genres and themes.
 - The server tries every short Ask Nido question (`MAX_NAME_WORDS`) as a name too, beside the
   model's turn, and puts the titles named like it first (`with_named_first`).
 - Output with `by_name` is already in order: the page never re-sorts it newest first.
+- A match by name that does not fit (rated above the youngest child, rated by no country, or
+  the other kind than the page's Movies/Series filter) never mixes with the cards: it goes in
+  `name_misses`, at most five, which the page shows above the cards in a folded section the
+  parent has to open (`details.fold-section.name-misses`).
 
 ## Languages
 

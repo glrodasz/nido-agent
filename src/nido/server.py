@@ -257,7 +257,7 @@ def with_marks(
         **output,
         **{
             field: [{**item, "mark": mark_of(item)} for item in output.get(field) or []]
-            for field in ("results", "near_misses")
+            for field in ("results", "near_misses", "name_misses")
             if field in output
         },
     }
@@ -405,6 +405,8 @@ def chat_cards(
 # A question this short may be a title's name ("eva y beba", "totoro"), so it is searched as one
 # too, whatever the model makes of it.
 MAX_NAME_WORDS = 6
+# Matches by name that do not fit, shown folded above the cards.
+MAX_NAME_MISSES = 5
 
 
 def may_be_a_name(question: str) -> bool:
@@ -414,15 +416,27 @@ def may_be_a_name(question: str) -> bool:
 def with_named_first(
     cards: dict[str, Any] | None, named: dict[str, Any] | None
 ) -> dict[str, Any] | None:
-    """The turn's cards with the titles named like the question ahead of them. A title that
-    fits by name replaces near misses, as in chat_cards."""
+    """The turn's cards with the titles named like the question ahead of them (a title that
+    fits by name replaces near misses, as in chat_cards), and with the matches by name that do
+    not fit the family or the page's filters in "name_misses", which the page folds away."""
     found = (named or {}).get("results") or []
-    if not found:
+    missing = [*((named or {}).get("name_misses") or []), *((cards or {}).get("name_misses") or [])]
+    if not found and not missing:
         return cards
-    picked = {_key(n) for n in found}
-    rest = [r for r in (cards or {}).get("results") or [] if _key(r) not in picked]
     base = cards or {"regions": (named or {}).get("regions") or [], "attribution": ""}
-    return {**base, "results": (found + rest)[:MAX_CARDS], "near_misses": [], "by_name": True}
+    out = dict(base)
+    if found:
+        picked = {_key(n) for n in found}
+        rest = [r for r in base.get("results") or [] if _key(r) not in picked]
+        out.update(results=(found + rest)[:MAX_CARDS], near_misses=[], by_name=True)
+    shown = {_key(r) for r in out.get("results") or []}
+    folded: dict[str, dict[str, Any]] = {}
+    for item in missing:
+        if _key(item) not in shown:
+            folded.setdefault(_key(item), item)
+    out["name_misses"] = list(folded.values())[:MAX_NAME_MISSES]
+    out.setdefault("results", [])
+    return out
 
 
 def daily_key(family: str, profile: FamilyProfile, locale: str = "en") -> str:
@@ -736,6 +750,7 @@ def create_app(
                 hidden=hidden,
                 locale=locale,
                 named_only=True,
+                page_media_type=request.filters.media_type.value if request.filters else None,
             )
         except (RuntimeError, httpx.HTTPError) as exc:
             log.warning("title search failed: %s", exc)
@@ -948,7 +963,11 @@ def create_app(
             shown = {_key(r) for r in (answered or {}).get("results") or []}
             # Logged only when it adds a card: most short questions are not a name, and the
             # model's own look-up usually finds the same titles.
-            if any(_key(n) not in shown for n in (named or {}).get("results") or []):
+            if any(
+                _key(n) not in shown
+                for field in ("results", "name_misses")
+                for n in (named or {}).get(field) or []
+            ):
                 recorder.tools.append({"name": NAME_SEARCH, "args": {"name": request.message}})
                 recorder.tool_output(NAME_SEARCH, named)
             cards = with_marks(with_named_first(answered, named), marks, profile)
@@ -958,7 +977,11 @@ def create_app(
             if results is None and not _has_cards(cards) and request.filters and profile:
                 try:
                     filters = request.filters.model_copy(update={"watching": request.watching})
+                    folded = (cards or {}).get("name_misses")
                     cards = with_marks(await find(profile, filters, marks, locale), marks, profile)
+                    if cards and folded:
+                        # The matches by name stay above the filters' picks, folded.
+                        cards = {**cards, "name_misses": folded}
                     from_filters = True
                 except HTTPException as exc:
                     log.warning("no filter picks for a turn without cards: %s", exc.detail)

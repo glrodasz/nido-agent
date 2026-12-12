@@ -135,6 +135,8 @@ const es: Messages = {
       "Nada cumple todas las reglas de tu perfil, así que estas son las más cercanas. Cada una dice qué no cumple.",
     emptyNotice:
       "Nada pasó los filtros. Prueba con menos géneros, una duración mayor u otro tipo.",
+    nameMisses: { one: "{n} coincidencia por título que no cumple tus filtros", other: "{n} coincidencias por título que no cumplen tus filtros" },
+    nameMissesBody: "Cada una dice qué no cumple.",
     alreadySeen: "Ya vistas · {n}",
   },
   feedback: {
