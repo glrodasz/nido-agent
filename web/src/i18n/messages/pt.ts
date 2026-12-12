@@ -384,6 +384,12 @@ const pt: Messages = {
     save: "Salvar perfil",
     saved: "Salvo.",
   },
+  pager: {
+    label: "Páginas de {list}",
+    previous: "Anteriores",
+    next: "Próximos",
+    range: "{from}–{to} de {total}",
+  },
   seenList: {
     title: "Vistos",
     body: "O que vocês já viram, o mais recente primeiro.",

@@ -1686,6 +1686,44 @@ a.imdb:hover {
   gap: 0.5rem;
 }
 
+/* A list shown a page at a time: Previous and Next under it, what is showing between them. */
+.paged-list {
+  /* Clear of the sticky header when a new page scrolls back to its first title. */
+  scroll-margin-top: 5.5rem;
+}
+
+.list-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 560px) {
+  /* The header is two rows tall on a phone. */
+  .paged-list {
+    scroll-margin-top: 8.5rem;
+  }
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  margin: 0 0 1rem;
+}
+
+.pager-range {
+  min-width: 6.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.paged-list:has(.pager) .watchlist {
+  margin-bottom: 0.75rem;
+}
+
 .lists {
   display: grid;
   gap: 0.5rem;

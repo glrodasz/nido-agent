@@ -160,6 +160,8 @@ export interface TitleMark {
   disliked_child: boolean;
   // The kids love to watch it again and again.
   rewatch: boolean;
+  // When it went on repeat; missing on marks made before the server kept it.
+  rewatch_at?: string | null;
   ban: Ban | null;
   // False for a lifted age ban: kept so the family can still review it.
   ban_active: boolean;

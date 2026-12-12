@@ -1,5 +1,5 @@
 import { fmt, formatNumber, intlLocale, plural, t } from "../i18n";
-import type { Access, Ban, MediaType, Offer, Profile, TitleMark } from "./types";
+import type { Access, Ban, MediaType, Offer, Profile, TitleMark, WatchlistItem } from "./types";
 
 const DAY_MS = 86_400_000;
 
@@ -224,6 +224,45 @@ export function seenTitles(marks: TitleMark[]): TitleMark[] {
   return marks
     .filter((m) => m.seen && !m.rewatch && !listed.has(m.key))
     .sort((a, b) => when(b).localeCompare(when(a)));
+}
+
+/** What the family saved to watch and has not seen yet, the last one added first. */
+export function toWatchItems(items: WatchlistItem[], marks: TitleMark[]): WatchlistItem[] {
+  const seen = new Set(marks.filter((m) => m.seen).map((m) => m.key));
+  return items
+    .filter((i) => !seen.has(`${i.title.media_type}:${i.title.tmdb_id}`))
+    .sort((a, b) => b.added_at.localeCompare(a.added_at));
+}
+
+/** What the kids ask for again, the last one put on repeat first; a mark from before that day
+ * was kept goes by the day it was seen, or by when it last changed. A hidden title stays out of
+ * every list that suggests what to put on. */
+export function onRepeatTitles(marks: TitleMark[]): TitleMark[] {
+  const when = (m: TitleMark) => m.rewatch_at ?? m.seen_at ?? m.updated_at;
+  return marks
+    .filter((m) => m.rewatch && !m.ban_active)
+    .sort((a, b) => when(b).localeCompare(when(a)));
+}
+
+/** How many titles a list of the Watchlist tab shows at once. */
+export const LIST_PAGE_SIZE = 10;
+
+export interface ListPage<T> {
+  rows: T[];
+  // Zero-based, pulled back to the last page when the list got shorter under it.
+  page: number;
+  pages: number;
+  // One-based positions of the first and last row shown, for "11–20 of 23".
+  from: number;
+  to: number;
+}
+
+/** One page of a list. A list that fits in a page has a single one, so it needs no pager. */
+export function listPage<T>(items: T[], page: number, size = LIST_PAGE_SIZE): ListPage<T> {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const at = Math.min(Math.max(0, page), pages - 1);
+  const rows = items.slice(at * size, (at + 1) * size);
+  return { rows, page: at, pages, from: rows.length ? at * size + 1 : 0, to: at * size + rows.length };
 }
 
 /** "Dec 3", with the year once it is not this one. */

@@ -4,6 +4,9 @@ import {
   accessLabel,
   banLabel,
   hiddenGroups,
+  listPage,
+  onRepeatTitles,
+  toWatchItems,
   seenDate,
   seenTitles,
   defaultBanUntil,
@@ -520,5 +523,68 @@ describe("seenTitles", () => {
     const now = new Date("2026-12-12T12:00:00Z");
     expect(seenDate("2026-12-03T12:00:00Z", now)).toBe("Dec 3");
     expect(seenDate("2025-12-03T12:00:00Z", now)).toBe("Dec 3, 2025");
+  });
+});
+
+describe("the Watchlist tab's lists", () => {
+  const mark = (key: string, over: Partial<TitleMark>): TitleMark => ({
+    key,
+    title: { media_type: "movie", tmdb_id: 1 },
+    name: key,
+    year: 2020,
+    poster_url: null,
+    seen: true,
+    liked_adults: false,
+    liked_child: false,
+    disliked_adults: false,
+    disliked_child: false,
+    rewatch: true,
+    ban: null,
+    ban_active: false,
+    updated_at: "2026-01-01T00:00:00Z",
+    ...over,
+  });
+  const item = (tmdb_id: number, added_at: string) => ({
+    title: { media_type: "movie" as const, tmdb_id },
+    name: `Title ${tmdb_id}`,
+    year: 2020,
+    poster_url: null,
+    added_at,
+  });
+
+  it("puts the last title saved to watch first and leaves out the seen ones", () => {
+    const items = [
+      item(1, "2026-03-01T00:00:00Z"),
+      item(2, "2026-05-01T00:00:00Z"),
+      item(3, "2026-04-01T00:00:00Z"),
+    ];
+    const marks = [mark("movie:3", { rewatch: false }), mark("movie:1", { seen: false, rewatch: false })];
+    expect(toWatchItems(items, marks).map((i) => i.title.tmdb_id)).toEqual([2, 1]);
+  });
+
+  it("puts the last title on repeat first, older marks by when they were seen or changed", () => {
+    const marks = [
+      mark("changed", { updated_at: "2026-03-01T00:00:00Z" }),
+      mark("seen", { seen_at: "2026-04-01T00:00:00Z", updated_at: "2026-09-01T00:00:00Z" }),
+      mark("first", { rewatch_at: "2026-02-01T00:00:00Z", seen_at: "2026-08-01T00:00:00Z" }),
+      mark("last", { rewatch_at: "2026-05-01T00:00:00Z" }),
+      mark("hidden", { rewatch_at: "2026-06-01T00:00:00Z", ban_active: true }),
+      mark("not", { rewatch: false, updated_at: "2026-07-01T00:00:00Z" }),
+    ];
+    expect(onRepeatTitles(marks).map((m) => m.key)).toEqual(["last", "seen", "changed", "first"]);
+  });
+
+  it("shows ten titles a page", () => {
+    const items = Array.from({ length: 23 }, (_, i) => i + 1);
+    expect(listPage(items, 0)).toMatchObject({ page: 0, pages: 3, from: 1, to: 10 });
+    expect(listPage(items, 0).rows).toEqual(items.slice(0, 10));
+    expect(listPage(items, 2)).toMatchObject({ rows: [21, 22, 23], from: 21, to: 23 });
+  });
+
+  it("has one page for a list that fits, and goes back when the list got shorter", () => {
+    expect(listPage([1, 2, 3], 0)).toMatchObject({ rows: [1, 2, 3], pages: 1 });
+    expect(listPage(Array.from({ length: 10 }, (_, i) => i), 0).pages).toBe(1);
+    expect(listPage(Array.from({ length: 20 }, (_, i) => i), 2)).toMatchObject({ page: 1, from: 11, to: 20 });
+    expect(listPage([], 3)).toMatchObject({ rows: [], page: 0, pages: 1, from: 0, to: 0 });
   });
 });

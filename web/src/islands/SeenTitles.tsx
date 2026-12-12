@@ -3,6 +3,7 @@ import type { TitleInfo } from "../logic/api";
 import { seenDate, seenTitles } from "../logic/format";
 import type { MarkChange, Profile, TitleMark, TitleResult } from "../logic/types";
 import Icon from "./Icon";
+import PagedList from "./PagedList";
 import { fromMark, useTitleRows } from "./TitleRows";
 import { MarkBadges } from "./Watchlist";
 
@@ -47,7 +48,9 @@ export default function SeenTitles({ marks, onMark, profile, savedKeys, onToggle
         </span>
       </summary>
       <p class="muted">{t.seenList.body}</p>
-      <ul class="watchlist">{seen.map((m) => row(fromMark(m), null, note(m), null))}</ul>
+      <PagedList items={seen} label={t.seenList.title}>
+        {(m) => row(fromMark(m), null, note(m), null)}
+      </PagedList>
     </details>
   );
 }

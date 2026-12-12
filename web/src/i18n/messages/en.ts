@@ -383,6 +383,12 @@ const en = {
     save: "Save profile",
     saved: "Saved.",
   },
+  pager: {
+    label: "Pages of {list}",
+    previous: "Previous",
+    next: "Next",
+    range: "{from}–{to} of {total}",
+  },
   seenList: {
     title: "Seen",
     body: "What you have already watched, the latest first.",

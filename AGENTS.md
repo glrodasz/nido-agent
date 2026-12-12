@@ -57,6 +57,12 @@ shared classes named here instead of writing new look-alikes.
   closes the tab. Seen lists what the family watched and has in no other list (not On repeat,
   not hidden or disliked), the last one marked first (`seen_at`, the mark's `updated_at` for
   older marks); its rows carry no action, the open card's Seen mark takes a title off.
+- **Every list of the Watchlist tab shows ten titles at a time** (`PagedList`,
+  `web/src/islands/PagedList.tsx`): To watch, On repeat, Seen and each group of the hidden
+  titles. A list that fits has no pager; a longer one gets Previous and Next under it with
+  "11–20 of 23" between them. A new list on this tab uses `PagedList` too.
+- **The two lists have the last title added first**: To watch by `added_at`, On repeat by the
+  mark's `rewatch_at` (for older marks `seen_at`, then `updated_at`). Never by name.
 - **The hidden titles' groups go:** hidden until an age, hidden at every age, not liked, bans
   that lifted.
 - **Every horizontal row of posters is a `ScrollRow`** (`web/src/islands/ScrollRow.tsx`), never

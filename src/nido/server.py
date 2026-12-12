@@ -1054,6 +1054,7 @@ def create_app(
                     "seen": False,
                     "seen_at": None,
                     "rewatch": False,
+                    "rewatch_at": None,
                     "updated_at": datetime.now(UTC),
                 }
             )
@@ -1185,6 +1186,11 @@ def create_app(
             changes["seen_at"] = now
         elif changes.get("seen") is False:
             changes["seen_at"] = None
+        # The same for the day it went on repeat.
+        if changes.get("rewatch") and not mark.rewatch:
+            changes["rewatch_at"] = now
+        elif changes.get("rewatch") is False:
+            changes["rewatch_at"] = None
         # Liked and disliked are one three-way choice per audience: turning one on clears the other.
         for liked, disliked in OPPOSITE_MARKS:
             if changes.get(liked) and changes.get(disliked):
