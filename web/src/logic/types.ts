@@ -151,6 +151,8 @@ export interface TitleMark {
   year: number | null;
   poster_url: string | null;
   seen: boolean;
+  // When it was marked seen; missing on marks made before the server kept it.
+  seen_at?: string | null;
   liked_adults: boolean;
   liked_child: boolean;
   // The opposite verdicts: per audience a title is liked, disliked or neither, never both.

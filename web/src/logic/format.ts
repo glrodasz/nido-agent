@@ -1,4 +1,4 @@
-import { fmt, formatNumber, plural, t } from "../i18n";
+import { fmt, formatNumber, intlLocale, plural, t } from "../i18n";
 import type { Access, Ban, MediaType, Offer, Profile, TitleMark } from "./types";
 
 const DAY_MS = 86_400_000;
@@ -213,6 +213,27 @@ export function hiddenGroups(marks: TitleMark[]): HiddenGroup[] {
       return { reason, marks: group };
     })
     .filter((g) => g.marks.length > 0);
+}
+
+/** What the family has seen and has in no other list: not on repeat and not among the titles
+ * Nido leaves out. The last one marked seen comes first; a mark from before that day was kept
+ * goes by when it last changed. */
+export function seenTitles(marks: TitleMark[]): TitleMark[] {
+  const listed = new Set(hiddenGroups(marks).flatMap((g) => g.marks.map((m) => m.key)));
+  const when = (m: TitleMark) => m.seen_at ?? m.updated_at;
+  return marks
+    .filter((m) => m.seen && !m.rewatch && !listed.has(m.key))
+    .sort((a, b) => when(b).localeCompare(when(a)));
+}
+
+/** "Dec 3", with the year once it is not this one. */
+export function seenDate(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  return date.toLocaleDateString(intlLocale(), {
+    day: "numeric",
+    month: "short",
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
 }
 
 export type VerdictLevel = "fit" | "grown-up" | "later" | "settings";

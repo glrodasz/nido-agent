@@ -24,6 +24,7 @@ import ProfileForm from "./ProfileForm";
 import Quality from "./Quality";
 import ScreenGuard from "./ScreenGuard";
 import Spinner from "./Spinner";
+import SeenTitles from "./SeenTitles";
 import Watchlist from "./Watchlist";
 
 type Tab = "find" | "watchlist" | "family" | "quality";
@@ -284,6 +285,7 @@ export default function App() {
     body = (
       <>
         <Watchlist items={watchlist} {...lists} />
+        <SeenTitles {...lists} />
         <HiddenTitles {...lists} />
       </>
     );

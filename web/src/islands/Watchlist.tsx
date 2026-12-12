@@ -26,7 +26,7 @@ const fromItem = (i: WatchlistItem): Entry => ({
 });
 
 /** The marks a family already set, shown on the closed row so nobody has to open it to see them. */
-function MarkBadges({ mark }: { mark: TitleMark | undefined }) {
+export function MarkBadges({ mark }: { mark: TitleMark | undefined }) {
   if (!mark) return null;
   const on = [
     mark.liked_adults && (["heart", t.marks.likedAdults] as const),
