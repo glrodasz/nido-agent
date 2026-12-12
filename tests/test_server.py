@@ -1160,3 +1160,18 @@ def test_chat_search_that_found_nothing_stays_empty():
     body = c.post("/api/chat", json={"message": "x", "filters": {"media_type": "movie"}}).json()
     assert body["from_filters"] is False and body["results"]["results"] == []
     assert toolbox.calls == []
+
+
+def test_the_day_a_title_was_seen_is_kept_until_seen_is_taken_back():
+    c, _ = client()
+    first = put_mark(c, seen=True)["seen_at"]
+    assert first is not None
+    # Later marks, Seen sent again included, keep the day it was first seen.
+    put_mark(c, liked_child=True)
+    assert put_mark(c, seen=True, rewatch=True)["seen_at"] == first
+    assert put_mark(c, seen=False)["seen_at"] is None
+    # On repeat alone marks it seen, so it dates it too.
+    assert put_mark(c, rewatch=True)["seen_at"] is not None
+    c.put("/api/watchlist/movie/1", json={"name": "Paddington 2"})
+    [mark] = c.get("/api/titles").json()["items"]
+    assert (mark["seen"], mark["seen_at"]) == (False, None)

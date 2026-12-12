@@ -384,6 +384,11 @@ const pt: Messages = {
     save: "Salvar perfil",
     saved: "Salvo.",
   },
+  seenList: {
+    title: "Vistos",
+    body: "O que vocês já viram, o mais recente primeiro.",
+    seenOn: "Visto em {date}",
+  },
   hidden: {
     title: "Títulos que o Nido não vai sugerir",
     body: "Os que vocês ocultaram com \"Não sugerir\" ou marcaram como \"não gostou\". O Nido os deixa fora de todas as buscas.",

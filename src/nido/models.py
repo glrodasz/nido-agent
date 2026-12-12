@@ -266,6 +266,9 @@ class TitleMark(BaseModel):
     year: int | None = None
     poster_url: HttpUrl | None = None
     seen: bool = False
+    # When the family marked it seen, to list what they watched newest first. Missing on marks
+    # made before it was recorded: those fall back to `updated_at`.
+    seen_at: datetime | None = None
     liked_adults: bool = False
     liked_child: bool = False
     # The opposite verdicts. A title is liked, disliked or neither per audience, never both;

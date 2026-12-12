@@ -384,6 +384,11 @@ const es: Messages = {
     save: "Guardar perfil",
     saved: "Guardado.",
   },
+  seenList: {
+    title: "Vistas",
+    body: "Lo que ya vieron, lo más reciente primero.",
+    seenOn: "Vista el {date}",
+  },
   hidden: {
     title: "Títulos que Nido no va a sugerir",
     body: "Los que ocultaron con \"No sugerir\" o marcaron como \"no gustó\". Nido los deja fuera de todas las búsquedas.",

@@ -383,6 +383,11 @@ const en = {
     save: "Save profile",
     saved: "Saved.",
   },
+  seenList: {
+    title: "Seen",
+    body: "What you have already watched, the latest first.",
+    seenOn: "Seen {date}",
+  },
   hidden: {
     title: "Titles Nido won't suggest",
     body: "Hidden with \"Don't suggest\" or marked as not liked. Nido leaves them out of every search.",
