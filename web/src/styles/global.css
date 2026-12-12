@@ -1708,7 +1708,7 @@ a.imdb:hover {
 .pager {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.9rem;
   margin: 0 0 1rem;
 }

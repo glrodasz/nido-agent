@@ -60,7 +60,7 @@ shared classes named here instead of writing new look-alikes.
 - **Every list of the Watchlist tab shows ten titles at a time** (`PagedList`,
   `web/src/islands/PagedList.tsx`): To watch, On repeat, Seen and each group of the hidden
   titles. A list that fits has no pager; a longer one gets Previous and Next under it with
-  "11–20 of 23" between them. A new list on this tab uses `PagedList` too.
+  "11–20 of 23" between them, aligned to the left like the list. A new list on this tab uses `PagedList` too.
 - **The two lists have the last title added first**: To watch by `added_at`, On repeat by the
   mark's `rewatch_at` (for older marks `seen_at`, then `updated_at`). Never by name.
 - **The hidden titles' groups go:** hidden until an age, hidden at every age, not liked, bans
