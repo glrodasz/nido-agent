@@ -277,6 +277,9 @@ class TitleMark(BaseModel):
     disliked_child: bool = False
     # The kids ask for it again and again: a good pick to put on even though it's been seen.
     rewatch: bool = False
+    # When it went on repeat, to list those newest first. Missing on marks made before it was
+    # recorded: those fall back to `seen_at`, then `updated_at`.
+    rewatch_at: datetime | None = None
     ban: Ban | None = None
     updated_at: datetime
 

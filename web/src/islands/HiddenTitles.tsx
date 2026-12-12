@@ -5,6 +5,7 @@ import { type HiddenReason, hiddenGroups } from "../logic/format";
 import type { MarkChange, Profile, TitleMark, TitleResult } from "../logic/types";
 import ConfirmDialog from "./ConfirmDialog";
 import Icon, { type IconName } from "./Icon";
+import PagedList from "./PagedList";
 import Spinner, { usePending } from "./Spinner";
 import { fromMark, info, useTitleRows } from "./TitleRows";
 import TitleSummary from "./TitleSummary";
@@ -134,11 +135,9 @@ export default function HiddenTitles({ marks, onMark, profile, savedKeys, onTogg
             {t.hidden.groups[reason]}
             <span class="hidden-count">{group.length}</span>
           </h3>
-          <ul class="watchlist">
-            {group.map((m) =>
-              row(fromMark(m), undo(reason, m), pills(reason, m), cardActions(reason, m)),
-            )}
-          </ul>
+          <PagedList items={group} label={t.hidden.groups[reason]}>
+            {(m) => row(fromMark(m), undo(reason, m), pills(reason, m), cardActions(reason, m))}
+          </PagedList>
         </section>
       ))}
       {asking && (

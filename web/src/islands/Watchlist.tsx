@@ -1,8 +1,10 @@
 import type { ComponentChildren } from "preact";
 import { t } from "../i18n";
 import type { TitleInfo } from "../logic/api";
+import { onRepeatTitles, toWatchItems } from "../logic/format";
 import type { MarkChange, Profile, TitleMark, TitleResult, WatchlistItem } from "../logic/types";
 import Icon, { type IconName } from "./Icon";
+import PagedList from "./PagedList";
 import Spinner, { usePending } from "./Spinner";
 import { type Entry, fromMark, info, useTitleRows } from "./TitleRows";
 
@@ -52,19 +54,17 @@ export function MarkBadges({ mark }: { mark: TitleMark | undefined }) {
   );
 }
 
-const byName = (a: TitleMark, b: TitleMark) => a.name.localeCompare(b.name);
-
 /** The family's two lists. A title sits in one only: to watch until it is marked seen, and on
- * repeat when the kids ask for it again. Seen alone is a mark on the card, not a list. */
+ * repeat when the kids ask for it again. Seen alone is a mark on the card, not a list. Each list
+ * has the last title added first and shows a page at a time. */
 export default function Watchlist({ items, marks, onMark, profile, savedKeys, onToggleSave }: Props) {
   const [pending, track] = usePending();
   const busy = pending !== null;
   const markByKey = new Map(marks.map((m) => [m.key, m]));
   const titleRow = useTitleRows({ marks, onMark, profile, savedKeys, onToggleSave });
 
-  // A hidden title stays out of every list that suggests what to put on.
-  const onRepeat = marks.filter((m) => m.rewatch && !m.ban_active).sort(byName);
-  const toWatch = items.filter((i) => !markByKey.get(fromItem(i).key)?.seen);
+  const onRepeat = onRepeatTitles(marks);
+  const toWatch = toWatchItems(items, marks);
   if (toWatch.length === 0 && onRepeat.length === 0) {
     return (
       <div class="empty">
@@ -92,30 +92,35 @@ export default function Watchlist({ items, marks, onMark, profile, savedKeys, on
       null,
     );
 
-  const section = (icon: IconName, title: string, body: string, rows: ComponentChildren[]) =>
-    rows.length > 0 && (
+  const section = <T,>(
+    icon: IconName,
+    title: string,
+    body: string,
+    entries: T[],
+    render: (entry: T) => ComponentChildren,
+  ) =>
+    entries.length > 0 && (
       <section class="list-section">
-        <h2 class="section-title section-title-icon">
-          <Icon name={icon} /> {title}
-        </h2>
+        <div class="list-heading">
+          <h2 class="section-title section-title-icon">
+            <Icon name={icon} /> {title}
+          </h2>
+          <span class="hidden-count">{entries.length}</span>
+        </div>
         <p class="muted">{body}</p>
-        <ul class="watchlist">{rows}</ul>
+        <PagedList items={entries} label={title}>
+          {render}
+        </PagedList>
       </section>
     );
 
   return (
     <div class="lists">
-      {section(
-        "bookmark",
-        t.watchlist.toWatch,
-        t.watchlist.toWatchBody,
-        toWatch.map((i) => row(fromItem(i), "seen", { seen: true }, t.marks.seen, true)),
+      {section("bookmark", t.watchlist.toWatch, t.watchlist.toWatchBody, toWatch, (i) =>
+        row(fromItem(i), "seen", { seen: true }, t.marks.seen, true),
       )}
-      {section(
-        "repeat",
-        t.watchlist.onRepeat,
-        t.watchlist.onRepeatBody,
-        onRepeat.map((m) => row(fromMark(m), "repeat", { rewatch: false }, t.watchlist.remove)),
+      {section("repeat", t.watchlist.onRepeat, t.watchlist.onRepeatBody, onRepeat, (m) =>
+        row(fromMark(m), "repeat", { rewatch: false }, t.watchlist.remove),
       )}
     </div>
   );

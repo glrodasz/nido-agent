@@ -613,6 +613,24 @@ def test_lists_stored_before_the_one_list_rule_settle_on_read():
     assert [i["title"]["tmdb_id"] for i in c.get("/api/watchlist").json()["items"]] == [3]
 
 
+def test_the_day_a_title_went_on_repeat_is_kept_until_it_comes_off():
+    c, _ = client()
+    assert put_mark(c, seen=True)["rewatch_at"] is None
+    first = put_mark(c, rewatch=True)["rewatch_at"]
+    assert first is not None
+    # Later marks, On repeat sent again included, keep the day it first went on repeat.
+    put_mark(c, liked_child=True)
+    assert put_mark(c, rewatch=True)["rewatch_at"] == first
+    assert put_mark(c, rewatch=False)["rewatch_at"] is None
+    # Taking Seen back takes On repeat with it, and so does saving the title to watch.
+    put_mark(c, rewatch=True)
+    assert put_mark(c, seen=False, liked_child=True)["rewatch_at"] is None
+    put_mark(c, rewatch=True)
+    c.put("/api/watchlist/movie/1", json={"name": "Paddington 2"})
+    [mark] = c.get("/api/titles").json()["items"]
+    assert (mark["rewatch"], mark["rewatch_at"]) == (False, None)
+
+
 def test_clearing_every_mark_forgets_the_title():
     c, _ = client()
     put_mark(c, seen=True)
