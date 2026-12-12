@@ -744,14 +744,16 @@ export default function Finder({
           {nameMisses.length > 0 && (
             <details class="fold-section name-misses">
               <summary>
-                <h3 class="section-title section-title-icon">
-                  <Icon name="eye-off" /> {plural(nameMisses.length, t.finder.nameMisses)}
-                </h3>
+                <div class="name-misses-head">
+                  <h3 class="section-title section-title-icon">
+                    <Icon name="eye-off" /> {plural(nameMisses.length, t.finder.nameMisses)}
+                  </h3>
+                  <p class="muted">{t.finder.nameMissesBody}</p>
+                </div>
                 <span class="hidden-chev">
                   <Icon name="chevron-down" />
                 </span>
               </summary>
-              <p class="muted">{t.finder.nameMissesBody}</p>
               <div class="results-list">{nameMisses.map((r) => card(r))}</div>
             </details>
           )}

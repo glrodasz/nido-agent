@@ -2034,6 +2034,15 @@ a.imdb:hover {
   font-size: 1rem;
 }
 
+.name-misses-head p {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+}
+
+.name-misses[open] > summary {
+  margin-bottom: 1rem;
+}
+
 .name-misses[open] > .results-list {
   margin-bottom: 0.25rem;
 }
