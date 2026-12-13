@@ -157,7 +157,7 @@ jobs:
             --labels "managed-by=github-actions,commit=${GITHUB_SHA::12}" \
             --quiet
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         if: steps.cfg.outputs.ok == 'true'
         with:
           node-version: 22
