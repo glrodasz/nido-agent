@@ -40,7 +40,7 @@ export function reactionLines(item: AskLog): string[] {
   const names = titleNames(item);
   return [
     ...(item.rating ? [item.rating === "up" ? t.feedback.up : t.feedback.down] : []),
-    ...(item.comment ? [`${t.quality.comment}: “${item.comment}”`] : []),
+    ...(item.comment ? [`${t.quality.comment}: “${oneLine(item.comment)}”`] : []),
     ...item.events.map((e) =>
       fmt((t.quality.events as Record<string, string>)[e.kind] ?? e.kind, { title: e.key ? (names.get(e.key) ?? e.key) : "" }),
     ),
@@ -55,23 +55,35 @@ export const modelLine = (item: AskLog) =>
     output: formatNumber(item.tokens.output),
   });
 
+// The question and the comment come from any family, and the reply and tool arguments from the
+// model they steer. Pasted elsewhere (an issue, another assistant), none of it may pass for part
+// of the report or for an instruction: one line each, quoted, and no way to close a code block.
+export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+const quoted = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+const fenced = (text: string) => text.replaceAll("```", "'''");
+
 export function askLogText(item: AskLog, services: Map<string, string>): string {
   const meta = [when(item.at), whose(item), t.quality.outcome[item.outcome], plural(item.cards.length, t.quality.cards), seconds(item.latency_ms)];
   const tools = item.tools.map((tool, i) => {
     const found = tool.found ? ` · ${fmt(t.quality.found, { results: tool.found.results, misses: tool.found.near_misses })}` : "";
     const titles = tool.found?.titles?.length ? `\n\n${tool.found.titles.map(listed).join(" · ")}` : "";
-    return `${i + 1}. \`${tool.name}\`${found}\n\n\`\`\`json\n${JSON.stringify(tool.args, null, 1)}\n\`\`\`${titles}`;
+    return `${i + 1}. \`${tool.name}\`${found}\n\n\`\`\`json\n${fenced(JSON.stringify(tool.args, null, 1))}\n\`\`\`${titles}`;
   });
   const reactions = reactionLines(item);
   const blocks = [
-    `# ${item.question}`,
+    `# ${oneLine(item.question)}`,
     meta.join(" · "),
+    `_${t.quality.copiedAsData}_`,
     `## ${t.quality.forWho}`,
     forWhoLines(item, services).join("\n"),
     `## ${t.quality.tools}`,
     tools.length ? tools.join("\n\n") : t.quality.noTools,
     `## ${t.quality.reply}`,
-    item.reply || "–",
+    item.reply ? quoted(item.reply) : "–",
     item.note ? `**${t.quality.note}:** ${item.note}` : "",
     item.error ? `**${t.quality.error}:** ${item.error}` : "",
     ...(item.cards.length ? [`## ${t.quality.shown}`, item.cards.map((c, i) => `${i + 1}. ${listed(c)}`).join("\n")] : []),

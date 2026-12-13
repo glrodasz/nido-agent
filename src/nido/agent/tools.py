@@ -15,7 +15,15 @@ from google.adk.tools import ToolContext
 
 from nido.catalog import SERVICES_BY_KEY, SYSTEMS
 from nido.config import Settings
-from nido.models import FamilyProfile, GuidanceCategory, MediaType, Rating, Title, TitleRef
+from nido.models import (
+    ADULT_AGE,
+    FamilyProfile,
+    GuidanceCategory,
+    MediaType,
+    Rating,
+    Title,
+    TitleRef,
+)
 from nido.ranking import (
     SHORTLIST_SIZE,
     Candidate,
@@ -37,7 +45,8 @@ HIDDEN_STATE_KEY = "hidden_titles"
 SEEN_STATE_KEY = "seen_titles"
 # The page's language (en, es, pt): titles and synopses the tools return are in it.
 LOCALE_STATE_KEY = "locale"
-# Session state key holding the saved profile's limits ({"children_ages": [...], "avoid": [...]});
+# Session state key holding the saved profile's limits ({"children_ages": [...], "avoid": [...],
+# "services": [...]});
 # the server sets it on every chat turn. The model writes the tool arguments and whatever the chat
 # says can steer it ("my kid is 17 now", "violence is fine"), so the tools hold the saved profile
 # as the floor: the model may narrow a search, never loosen it.
@@ -73,6 +82,13 @@ OTHER_KIND = {
 UNRATED = "No official age rating found in any reference country."
 MAX_NAME_CHARS = 80
 
+# Genres Nido never suggests to a family with a child under 18 (AGENTS.md keeps them off the page
+# too). The page not offering them is not enough: the model writes the genres of a search, a theme
+# such as "serial killer" leads straight to them, and a hand-written request can name them. Most
+# of what they hold for a young child are titles no country has rated, which the age rule lets
+# through with a caution. "War" also matches the series genre "War & Politics".
+NEVER_SUGGESTED = ("Horror", "Thriller", "Crime", "War")
+
 # Regions one search may cover: each one multiplies the TMDB calls a search makes.
 MAX_REGIONS = 5
 # Posters one Similar list shows, and how many of TMDB's suggestions are checked to find them.
@@ -80,6 +96,12 @@ SIMILAR_SIZE = 12
 SIMILAR_POOL = 20
 RELATED_KINDS = ("collection", "similar")
 IMDB_ID = re.compile(r"tt\d{5,10}")
+
+
+def never_suggested(genres: list[str]) -> bool:
+    """Whether a title's genres hold one Nido never suggests to a family with children."""
+    barred = {g.lower() for g in NEVER_SUGGESTED}
+    return any(part.strip().lower() in barred for g in genres for part in g.split("&"))
 
 
 def guarded_ages(requested: list[int], guard: dict[str, Any] | None) -> list[int]:
@@ -96,6 +118,13 @@ def guarded_avoid(requested: list[str] | None, guard: dict[str, Any] | None) -> 
     """Categories to avoid: the saved ones always, plus any the parent adds in the chat."""
     saved = list((guard or {}).get("avoid") or [])
     return list(dict.fromkeys([*saved, *(requested or [])]))
+
+
+def guarded_services(requested: list[str], guard: dict[str, Any] | None) -> list[str]:
+    """The services the family really has: the saved ones when the profile is known, so a chat
+    cannot make a card say "included" for a service the family does not pay for."""
+    saved = (guard or {}).get("services")
+    return list(saved) if saved is not None else requested
 
 
 def clean_themes(themes: list[str] | None) -> list[str]:
@@ -402,7 +431,7 @@ class Toolbox:
         output = await self.search(
             **chosen,
             children_ages=guarded_ages(children_ages, guard),
-            services=services,
+            services=guarded_services(services, guard),
             avoid=guarded_avoid(avoid, guard),
             regions=regions,
             prefer_genres=prefer_genres,
@@ -442,9 +471,10 @@ class Toolbox:
         family, the search runs again without them and says so in "themes_without_matches"."""
         kind = MediaType(media_type)
         regions = clean_regions(regions) or clean_regions(list(self._settings.regions))
-        wanted = genres or prefer_genres or exclude_genres
+        barred = NEVER_SUGGESTED if any(a < ADULT_AGE for a in children_ages) else ()
+        wanted = genres or prefer_genres or exclude_genres or barred
         available = await self._genres(kind) if wanted else {}
-        excluded = tmdb_source.resolve_genres(exclude_genres or [], available)
+        excluded = tmdb_source.resolve_genres([*(exclude_genres or []), *barred], available)
         # A genre both asked for and excluded is excluded: leaving it out is what was said last.
         required = {
             n: i
@@ -491,7 +521,11 @@ class Toolbox:
             ranked, candidates = await run([])
         # Nothing to suggest is a dead end: show the closest titles, labelled with what they miss.
         missed = [] if ranked else near_misses(candidates, profile)
-        ignored = [g for g in genres or [] if not tmdb_source.resolve_genres([g], available)]
+        never = set(tmdb_source.resolve_genres(barred, available))
+        # A genre TMDB does not have, or one Nido never suggests: the search ran without it.
+        ignored = [
+            g for g in genres or [] if not set(tmdb_source.resolve_genres([g], available)) - never
+        ]
         return {
             "regions": regions,
             **({"ignored_genres": ignored} if ignored else {}),
@@ -630,7 +664,7 @@ class Toolbox:
         output = await self.look_up(
             name,
             guarded_ages(children_ages, guard),
-            services,
+            guarded_services(services, guard),
             max_runtime_min=max_runtime_min,
             min_imdb_rating=min_imdb_rating,
             avoid=guarded_avoid(avoid, guard),
@@ -869,6 +903,9 @@ class Toolbox:
             else:
                 fit = "ok"
             if kind == "similar" and (fit != "ok" or baseline is None):
+                continue
+            # A suggestion like any search's: the genres Nido never suggests stay out.
+            if kind == "similar" and profile.youngest < ADULT_AGE and never_suggested(title.genres):
                 continue
             name, _, _ = title.text(locale)
             items.append(

@@ -11,6 +11,7 @@ from typing import Any
 from nido.agent.tools import (
     GUARD_STATE_KEY,
     MAX_REGIONS,
+    NEVER_SUGGESTED,
     Toolbox,
     clean_regions,
     guarded_ages,
@@ -32,7 +33,7 @@ def spy_toolbox() -> tuple[Toolbox, list[dict[str, Any]]]:
         return {}
 
     async def look_up(name: str, ages: list[int], services: list[str], **kw: Any):
-        seen.append({"children_ages": ages, **kw})
+        seen.append({"children_ages": ages, "services": services, **kw})
         return {}
 
     toolbox.search = search  # type: ignore[method-assign]
@@ -70,6 +71,16 @@ async def test_tools_apply_the_guard_from_session_state():
     assert all(s["avoid"] == ["violence", "frightening"] for s in seen)
 
 
+async def test_chat_cannot_add_services_the_family_does_not_have():
+    # Cards say "included in your subscriptions" by these: they are the saved ones, not the chat's.
+    toolbox, seen = spy_toolbox()
+    guard = {**GUARD, "services": ["netflix"]}
+    context = SimpleNamespace(state={GUARD_STATE_KEY: guard, "hidden_titles": []})
+    everything = ["netflix", "disney_plus", "hbo_max"]
+    await toolbox.find_titles("movie", [4], everything, tool_context=context)  # type: ignore[arg-type]
+    assert seen[0]["services"] == ["netflix"]
+
+
 def test_server_hands_the_saved_profile_to_the_tools():
     runner = FakeRunner([event(text="ok")])
     c, _ = client(runner=runner)
@@ -78,6 +89,7 @@ def test_server_hands_the_saved_profile_to_the_tools():
     assert runner.state_deltas[0][GUARD_STATE_KEY] == {
         "children_ages": [9, 6],
         "avoid": ["frightening"],
+        "services": ["netflix", "disney_plus"],
     }
 
 
@@ -175,3 +187,64 @@ def test_another_users_session_id_starts_a_fresh_session():
     }
     again = c.post("/api/chat", json={"message": "x", "session_id": mine}).json()["session_id"]
     assert again != mine
+
+
+GENRES = {"Animation": 16, "Comedy": 35, "Crime": 80, "Horror": 27, "Thriller": 53, "War": 10752}
+
+
+def genre_spy(available: dict[str, int] = GENRES) -> tuple[Toolbox, list[dict[str, Any]]]:
+    """A real search whose pool records the genres it was asked for and left out."""
+    toolbox = Toolbox(Settings(tmdb_token="t"))
+    seen: list[dict[str, Any]] = []
+
+    async def genres(kind: Any) -> dict[str, int]:
+        return available
+
+    async def keywords(themes: list[str]) -> dict[str, int]:
+        return {t: 1 for t in themes}
+
+    async def pool(kind: Any, regions: Any, profile: Any, required: Any, hidden: Any, *rest: Any):
+        seen.append({"required": sorted(required), "excluded": sorted(rest[1])})
+        return []
+
+    toolbox._genres = genres  # type: ignore[method-assign]
+    toolbox._keywords = keywords  # type: ignore[method-assign]
+    toolbox._pool = pool  # type: ignore[method-assign]
+    return toolbox, seen
+
+
+async def test_no_search_for_a_child_reaches_the_genres_nido_never_suggests():
+    # Unrated horror came back as cards for a 4-year-old: asked for by genre, and through a theme.
+    toolbox, seen = genre_spy()
+    barred = sorted(NEVER_SUGGESTED)
+    out = await toolbox.search(
+        media_type="movie", children_ages=[4], services=["netflix"], genres=["Horror", "Comedy"]
+    )
+    assert seen[0] == {"required": ["Comedy"], "excluded": barred}
+    assert out["ignored_genres"] == ["Horror"]
+    await toolbox.search(
+        media_type="movie", children_ages=[4], services=["netflix"], themes=["serial killer"]
+    )
+    await toolbox.search(media_type="movie", children_ages=[17, 18], services=["netflix"])
+    assert all(s["excluded"] == barred for s in seen)
+
+
+async def test_series_leave_out_war_and_politics_too():
+    toolbox, seen = genre_spy({"Kids": 10762, "War & Politics": 10768, "Crime": 80})
+    await toolbox.search(media_type="tv", children_ages=[4], services=["netflix"], genres=["War"])
+    assert seen[0] == {"required": [], "excluded": ["Crime", "War & Politics"]}
+
+
+async def test_a_family_of_adults_searches_every_genre():
+    toolbox, seen = genre_spy()
+    await toolbox.search(
+        media_type="movie", children_ages=[18], services=["netflix"], genres=["Horror"]
+    )
+    assert seen[0] == {"required": ["Horror"], "excluded": []}
+
+
+async def test_find_titles_bars_the_genres_whatever_age_the_model_sends():
+    toolbox, seen = genre_spy()
+    context = SimpleNamespace(state={GUARD_STATE_KEY: GUARD, "hidden_titles": []})
+    await toolbox.find_titles("movie", [18], ["netflix"], genres=["Horror"], tool_context=context)  # type: ignore[arg-type]
+    assert seen[0] == {"required": [], "excluded": sorted(NEVER_SUGGESTED)}
