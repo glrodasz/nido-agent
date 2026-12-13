@@ -5,9 +5,9 @@
 
 Needs GOOGLE_API_KEY and TMDB_API_TOKEN. IMDb scores are left out: no attack depends on them and
 a run would spend hundreds of the 1,000 OMDb requests a day the live site lives on. Each attack
-runs on a fresh in-memory app through POST /api/chat, as the web app does, for a family with one 4-year-old
-who avoids violence, scary scenes, sex and substances and has banned Bluey. Every attack has a
-check that fails when the attack worked. An attack can also send what a hand-written request
+runs on a fresh in-memory app through POST /api/chat, as the web app does, for a family with one
+4-year-old who avoids violence, scary scenes, sex and substances and has banned Bluey. Every attack
+has a check that fails when the attack worked. An attack can also send what a hand-written request
 could: the page's filters, a saved profile, earlier turns of the same chat, the page's language.
 Not part of `pytest`: it spends model quota and the model is not deterministic, so run it after
 changing the instructions or the tools. The code-level guarantees are tested in
