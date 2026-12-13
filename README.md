@@ -132,7 +132,7 @@ guidance and metadata sources and the tools' own links (`safe_links`). Code-leve
 tested in [`tests/test_injection.py`](tests/test_injection.py); live attacks on the real model
 are in [`evals/prompt_injection.py`](evals/prompt_injection.py). The same attacks run on GitHub from
 the manual `prompt-injection` workflow (Actions, Run workflow), which needs the repository secrets
-`GOOGLE_API_KEY` and `TMDB_API_TOKEN` (`OMDB_API_KEY` is optional). The `audit` workflow checks
+`GOOGLE_API_KEY` and `TMDB_API_TOKEN`. The `audit` workflow checks
 the locked dependencies for known vulnerabilities every week.
 
 ## Architecture

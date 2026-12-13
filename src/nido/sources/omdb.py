@@ -17,6 +17,11 @@ BASE_URL = "https://www.omdbapi.com/"
 SOURCE = "IMDb (via OMDb)"
 
 
+class OmdbUnavailable(Exception):
+    """OMDb did not answer or refused (daily limit, bad key). It says why in a few words and never
+    carries the request: the URL holds the key, and this ends up in the logs."""
+
+
 class OmdbClient:
     def __init__(
         self, api_key: str, *, timeout_s: float = 20.0, http: httpx.AsyncClient | None = None
@@ -28,9 +33,17 @@ class OmdbClient:
         await self._http.aclose()
 
     async def imdb_rating(self, ref: TitleRef, imdb_id: str) -> Rating | None:
-        response = await self._http.get(BASE_URL, params={"apikey": self._key, "i": imdb_id})
-        response.raise_for_status()
-        return parse_rating(ref, imdb_id, response.json())
+        """None when OMDb has no rating for the title; OmdbUnavailable when it did not say."""
+        try:
+            response = await self._http.get(BASE_URL, params={"apikey": self._key, "i": imdb_id})
+        except httpx.HTTPError as exc:
+            raise OmdbUnavailable(type(exc).__name__) from None
+        if response.status_code != 200:  # 401 is also how OMDb says the daily limit is spent
+            raise OmdbUnavailable(f"HTTP {response.status_code}")
+        data = response.json()
+        if data.get("Response") != "True" and "limit" in str(data.get("Error", "")).lower():
+            raise OmdbUnavailable("request limit reached")
+        return parse_rating(ref, imdb_id, data)
 
 
 def _number(value: str | None) -> float | None:
