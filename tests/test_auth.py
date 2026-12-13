@@ -50,6 +50,7 @@ def token(signer, **overrides) -> str:
         "exp": now + 3600,
         "email": "Parent@Example.com",
         "email_verified": True,
+        "firebase": {"sign_in_provider": "google.com"},
         **overrides,
     }
     return jwt.encode(signer, claims).decode()
@@ -100,3 +101,11 @@ async def test_missing_header_and_local_mode():
 def test_firebase_mode_needs_a_project():
     with pytest.raises(ValueError):
         Authenticator("firebase", None)
+
+
+@pytest.mark.parametrize("provider", [{"sign_in_provider": "password"}, {}, None])
+async def test_only_google_sign_in_gets_through(keypair, provider):
+    # Another provider switched on in the Firebase console must not open the API by itself.
+    with pytest.raises(AuthError) as err:
+        await verify(keypair, token(keypair[0], firebase=provider))
+    assert err.value.status == 403
