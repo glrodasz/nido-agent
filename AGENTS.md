@@ -11,6 +11,10 @@ The genres Nido offers (profile "Favourite genres" and the Find filters) live in
 
 - **Never offer violent or adult-leaning genres.** Crime, War, Horror and Thriller stay out
   of the lists, and so do any genres TMDB adds later in the same spirit.
+- The same four genres never come back from a search either, for a family with a child under
+  18: `NEVER_SUGGESTED` in `src/nido/agent/tools.py` leaves them out of every search and Similar
+  list in code, whatever the model, a theme or a hand-written request asks for. Keep both lists
+  in step.
 - Leave out off-topic TV formats too: News, Soap, Talk and TV Movie.
 - Every offered genre must exist in TMDB for the media types it is tagged with: movie and
   series genre lists differ (Kids and Reality are series-only; History, Music and Romance are
