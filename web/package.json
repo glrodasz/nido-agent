@@ -15,16 +15,16 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@astrojs/preact": "^6.1.1",
+    "@astrojs/preact": "^6.1.7",
     "@dicebear/core": "^9.4.3",
-    "@dicebear/thumbs": "^9.4.2",
-    "astro": "~7.4.7",
+    "@dicebear/thumbs": "^9.4.3",
+    "astro": "~7.5.0",
     "firebase": "^13.5.0",
     "preact": "^10.29.8"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   }
 }
