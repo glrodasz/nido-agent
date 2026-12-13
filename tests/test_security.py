@@ -15,6 +15,7 @@ from nido.server import MAX_MESSAGE_CHARS, clean_genres, create_app
 from nido.store import MemoryStore
 from test_server import (
     ME,
+    PARTNER,
     PROFILE,
     STRANGER,
     FakeRunner,
@@ -231,3 +232,16 @@ def test_posters_only_come_from_tmdb():
         assert item["poster_url"] == kept
         mark = put_mark(c, 2, seen=True, poster_url=url)
         assert mark["poster_url"] == kept or (kept is None and mark["poster_url"] == ours)
+
+
+def test_a_removed_members_invite_links_stop_working():
+    c = family_client()
+    c.put("/api/profile", json=PROFILE, headers=ME)
+    c.post(f"/api/invites/{invite(c)}", headers=PARTNER)
+    kept = invite(c, PARTNER)
+    assert c.delete("/api/family/members/partner", headers=ME).status_code == 200
+    assert c.post(f"/api/invites/{kept}", headers=STRANGER).status_code == 410
+    assert c.post(f"/api/invites/{kept}", headers=PARTNER).status_code == 410
+    assert c.get("/api/profile", headers=STRANGER).json()["profile"] is None
+    # The owner's own links still work.
+    assert c.post(f"/api/invites/{invite(c)}", headers=STRANGER).json()["joined"] is True

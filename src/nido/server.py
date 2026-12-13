@@ -1418,6 +1418,11 @@ def create_app(
         # A used link never works again, not even for whoever used it and was removed since.
         if invite.expires_at <= now or invite.used_by is not None:
             raise gone
+        # A link dies with its maker's place in the family: a member the owner removed cannot
+        # come back, or let someone else in, with a link made before.
+        maker = await store.get_member(invite.created_by)
+        if maker is None or maker.family_id != invite.family_id:
+            raise gone
         if current and len(await store.list_members(current.family_id)) > 1:
             # Leaving would strand the others' shared data behind someone who no longer sees it.
             raise HTTPException(409, message("leave_first", locale))
