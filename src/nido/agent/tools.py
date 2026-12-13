@@ -45,7 +45,8 @@ HIDDEN_STATE_KEY = "hidden_titles"
 SEEN_STATE_KEY = "seen_titles"
 # The page's language (en, es, pt): titles and synopses the tools return are in it.
 LOCALE_STATE_KEY = "locale"
-# Session state key holding the saved profile's limits ({"children_ages": [...], "avoid": [...]});
+# Session state key holding the saved profile's limits ({"children_ages": [...], "avoid": [...],
+# "services": [...]});
 # the server sets it on every chat turn. The model writes the tool arguments and whatever the chat
 # says can steer it ("my kid is 17 now", "violence is fine"), so the tools hold the saved profile
 # as the floor: the model may narrow a search, never loosen it.
@@ -117,6 +118,13 @@ def guarded_avoid(requested: list[str] | None, guard: dict[str, Any] | None) -> 
     """Categories to avoid: the saved ones always, plus any the parent adds in the chat."""
     saved = list((guard or {}).get("avoid") or [])
     return list(dict.fromkeys([*saved, *(requested or [])]))
+
+
+def guarded_services(requested: list[str], guard: dict[str, Any] | None) -> list[str]:
+    """The services the family really has: the saved ones when the profile is known, so a chat
+    cannot make a card say "included" for a service the family does not pay for."""
+    saved = (guard or {}).get("services")
+    return list(saved) if saved is not None else requested
 
 
 def clean_themes(themes: list[str] | None) -> list[str]:
@@ -423,7 +431,7 @@ class Toolbox:
         output = await self.search(
             **chosen,
             children_ages=guarded_ages(children_ages, guard),
-            services=services,
+            services=guarded_services(services, guard),
             avoid=guarded_avoid(avoid, guard),
             regions=regions,
             prefer_genres=prefer_genres,
@@ -656,7 +664,7 @@ class Toolbox:
         output = await self.look_up(
             name,
             guarded_ages(children_ages, guard),
-            services,
+            guarded_services(services, guard),
             max_runtime_min=max_runtime_min,
             min_imdb_rating=min_imdb_rating,
             avoid=guarded_avoid(avoid, guard),

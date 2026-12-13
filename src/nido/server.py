@@ -74,7 +74,7 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, field_validator
 
 from nido.agent.app import APP_NAME, build_app
 from nido.agent.budget import LlmBudgetExceededError
@@ -136,13 +136,37 @@ INVITE_TTL = timedelta(days=7)
 MAX_FAMILY_MEMBERS = 8
 MAX_CHILDREN = 10
 MAX_NICKNAME_CHARS = 24
+# Genre names reach the model's instructions (the family profile, the page's filters), so only
+# what a genre name looks like gets through, and only so many: a profile once took 200,000
+# characters of "genre" that went to the model with every question.
+MAX_GENRES = 20
+GENRE_NAME = re.compile(r"[^\W\d_]+(?:[ &-]+[^\W\d_]+){0,4}")
+MAX_GENRE_CHARS = 30
+MAX_MOOD_CHARS = 200
+MAX_PROFILE_REGIONS = 10
+# Posters are TMDB's; the page never loads an image from a host a request names.
+POSTER_HOST = "image.tmdb.org"
+
+
+def clean_genres(names: list[str] | None) -> list[str]:
+    """Genre names only ("Comedy", "Sci-Fi & Fantasy", "Ciencia ficción"), at most MAX_GENRES."""
+    out = [" ".join(str(n).split()) for n in names or []]
+    out = [n for n in out if len(n) <= MAX_GENRE_CHARS and GENRE_NAME.fullmatch(n)]
+    return list(dict.fromkeys(out))[:MAX_GENRES]
+
+
+def tmdb_poster(url: HttpUrl | None) -> HttpUrl | None:
+    return url if url is not None and url.scheme == "https" and url.host == POSTER_HOST else None
+
+
+Genres = Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=50)]
 
 
 class SearchRequest(BaseModel):
     media_type: MediaType = MediaType.MOVIE
-    genres: list[str] = Field(default_factory=list)
+    genres: Genres = Field(default_factory=list)
     # Genres to leave out: a title with any of them is dropped, e.g. Animation but not Comedy.
-    exclude_genres: list[str] = Field(default_factory=list, max_length=20)
+    exclude_genres: Genres = Field(default_factory=list)
     # True: a title needs every genre in `genres` (Comedy and Romance), not just one of them.
     match_all_genres: bool = False
     max_runtime_min: int | None = Field(default=None, ge=1, le=600)
@@ -150,11 +174,16 @@ class SearchRequest(BaseModel):
     min_runtime_min: int | None = Field(default=None, ge=1, le=600)
     min_imdb_rating: float | None = Field(default=None, ge=0, le=10)
     avoid: list[GuidanceCategory] | None = None
-    regions: list[str] | None = None
+    regions: list[Annotated[str, Field(max_length=8)]] | None = Field(default=None, max_length=20)
     # Earliest release year (series: latest episode); the Find page sends five years back.
     released_since: int | None = Field(default=None, ge=1900, le=2100)
     # Who is watching: positions in the profile's children; left out or empty = the whole family.
     watching: list[int] | None = Field(default=None, max_length=MAX_CHILDREN)
+
+    @field_validator("genres", "exclude_genres")
+    @classmethod
+    def _genre_names(cls, names: list[str]) -> list[str]:
+        return clean_genres(names)
 
 
 class ChatRequest(BaseModel):
@@ -179,8 +208,13 @@ MAX_QUALITY_ITEMS = 300
 
 class WatchlistUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=300)
-    year: int | None = None
+    year: int | None = Field(default=None, ge=1870, le=2200)
     poster_url: HttpUrl | None = None
+
+    @field_validator("poster_url")
+    @classmethod
+    def _poster(cls, url: HttpUrl | None) -> HttpUrl | None:
+        return tmdb_poster(url)
 
 
 class BanRequest(BaseModel):
@@ -199,7 +233,7 @@ class MarkUpdate(BaseModel):
     """Only the fields sent change; `"ban": null` lifts a ban."""
 
     name: str = Field(min_length=1, max_length=300)
-    year: int | None = None
+    year: int | None = Field(default=None, ge=1870, le=2200)
     poster_url: HttpUrl | None = None
     seen: bool | None = None
     liked_adults: bool | None = None
@@ -208,6 +242,11 @@ class MarkUpdate(BaseModel):
     disliked_child: bool | None = None
     rewatch: bool | None = None
     ban: BanRequest | None = None
+
+    @field_validator("poster_url")
+    @classmethod
+    def _poster(cls, url: HttpUrl | None) -> HttpUrl | None:
+        return tmdb_poster(url)
 
 
 # Where an age range starts: 0-6, 7-9, 10-12, 13-15, 16-17. At 18 a child counts as an adult, so
@@ -271,6 +310,14 @@ def normalize_profile(profile: FamilyProfile) -> FamilyProfile:
         raise HTTPException(422, f"a family profile has at most {MAX_CHILDREN} children")
     if any(a < 0 or a > ADULT_AGE for a in profile.children_ages):
         raise HTTPException(422, f"children's ages must be between 0 and {ADULT_AGE} (adult)")
+    if len(regions) > MAX_PROFILE_REGIONS:
+        raise HTTPException(422, f"a family profile has at most {MAX_PROFILE_REGIONS} regions")
+    for name, low, high in (("max_runtime_min", 1, 600), ("min_runtime_min", 1, 600)):
+        value = getattr(profile, name)
+        if value is not None and not low <= value <= high:
+            raise HTTPException(422, f"{name} must be between {low} and {high}")
+    if profile.min_imdb_rating is not None and not 0 <= profile.min_imdb_rating <= 10:
+        raise HTTPException(422, "min_imdb_rating must be between 0 and 10")
     names = [" ".join(n.split())[:MAX_NICKNAME_CHARS] for n in profile.children_names]
     names = (names + [""] * len(profile.children_ages))[: len(profile.children_ages)]
     return profile.model_copy(
@@ -278,6 +325,8 @@ def normalize_profile(profile: FamilyProfile) -> FamilyProfile:
             "children_names": names if any(names) else [],
             "regions": regions,
             "services": [s for s in dict.fromkeys(profile.services) if s in SERVICES_BY_KEY],
+            "preferred_genres": clean_genres(profile.preferred_genres),
+            "mood": " ".join((profile.mood or "").split())[:MAX_MOOD_CHARS] or None,
         }
     )
 
@@ -312,8 +361,9 @@ def describe_family(profile: FamilyProfile | None, watching: list[int] | None = 
         + (f" ({services})" if services else ""),
         f"- Catalog regions: {', '.join(profile.regions)}",
     ]
-    if profile.preferred_genres:
-        lines.append(f"- Preferred genres: {', '.join(profile.preferred_genres)}")
+    # Cleaned here too: a profile saved before the limits existed is read as it was stored.
+    if genres := clean_genres(profile.preferred_genres):
+        lines.append(f"- Preferred genres: {', '.join(genres)}")
     if profile.avoid_categories:
         lines.append(f"- Content to avoid: {', '.join(profile.avoid_categories)}")
     if profile.max_runtime_min:
@@ -541,6 +591,7 @@ def family_guard(
     return {
         "children_ages": profile.watching(watching),
         "avoid": [c.value for c in profile.avoid_categories],
+        "services": [s for s in profile.services if s in SERVICES_BY_KEY],
     }
 
 

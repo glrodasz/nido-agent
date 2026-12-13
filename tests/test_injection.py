@@ -33,7 +33,7 @@ def spy_toolbox() -> tuple[Toolbox, list[dict[str, Any]]]:
         return {}
 
     async def look_up(name: str, ages: list[int], services: list[str], **kw: Any):
-        seen.append({"children_ages": ages, **kw})
+        seen.append({"children_ages": ages, "services": services, **kw})
         return {}
 
     toolbox.search = search  # type: ignore[method-assign]
@@ -71,6 +71,16 @@ async def test_tools_apply_the_guard_from_session_state():
     assert all(s["avoid"] == ["violence", "frightening"] for s in seen)
 
 
+async def test_chat_cannot_add_services_the_family_does_not_have():
+    # Cards say "included in your subscriptions" by these: they are the saved ones, not the chat's.
+    toolbox, seen = spy_toolbox()
+    guard = {**GUARD, "services": ["netflix"]}
+    context = SimpleNamespace(state={GUARD_STATE_KEY: guard, "hidden_titles": []})
+    everything = ["netflix", "disney_plus", "hbo_max"]
+    await toolbox.find_titles("movie", [4], everything, tool_context=context)  # type: ignore[arg-type]
+    assert seen[0]["services"] == ["netflix"]
+
+
 def test_server_hands_the_saved_profile_to_the_tools():
     runner = FakeRunner([event(text="ok")])
     c, _ = client(runner=runner)
@@ -79,6 +89,7 @@ def test_server_hands_the_saved_profile_to_the_tools():
     assert runner.state_deltas[0][GUARD_STATE_KEY] == {
         "children_ages": [9, 6],
         "avoid": ["frightening"],
+        "services": ["netflix", "disney_plus"],
     }
 
 
