@@ -308,6 +308,8 @@ def test_the_site_cannot_be_framed_by_another_page():
     (everywhere,) = [h["headers"] for h in hosting["headers"] if h["source"] == "**"]
     sent = {h["key"]: h["value"] for h in everywhere}
     assert sent["X-Frame-Options"] == "SAMEORIGIN"
-    assert sent["Content-Security-Policy"] == "frame-ancestors 'self'"
-    # The full policy only reports for now: it has not been tried against real sign-in yet.
-    assert "default-src 'self'" in sent["Content-Security-Policy-Report-Only"]
+    policy = dict(part.strip().split(" ", 1) for part in sent["Content-Security-Policy"].split(";"))
+    assert policy["frame-ancestors"] == "'self'"
+    assert policy["default-src"] == "'self'"
+    assert policy["object-src"] == "'none'"
+    assert "Content-Security-Policy-Report-Only" not in sent

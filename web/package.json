@@ -19,7 +19,7 @@
     "@dicebear/core": "^9.4.3",
     "@dicebear/thumbs": "^9.4.2",
     "astro": "~7.4.7",
-    "firebase": "^13.1.0",
+    "firebase": "^13.5.0",
     "preact": "^10.29.8"
   },
   "devDependencies": {
