@@ -7,13 +7,13 @@ license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",
-  "google-adk==2.11.0",
-  "google-auth>=2.30",
-  "google-cloud-firestore>=2.19",
-  "httpx>=0.27",
-  "pydantic>=2.11",
+  "google-adk==2.16.0",
+  "google-auth>=2.63.4",
+  "google-cloud-firestore>=2.34.2",
+  "httpx>=0.29.0",
+  "pydantic>=2.14.4",
   "python-dotenv>=1.0",
-  "uvicorn>=0.30",
+  "uvicorn>=0.56.0",
 ]
 
 [project.scripts]
@@ -21,14 +21,14 @@ nido = "nido.cli:main"
 
 [dependency-groups]
 dev = [
-  "pytest>=8.3",
-  "pytest-asyncio>=0.24",
+  "pytest>=9.2.0",
+  "pytest-asyncio>=1.5.0",
   "respx>=0.21",
-  "ruff>=0.7",
+  "ruff>=0.17.6",
 ]
 
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
