@@ -1671,10 +1671,61 @@ a.imdb:hover {
   color: var(--coral-ink);
 }
 
-.attribution {
-  font-size: 0.75rem;
+/* Under the results: who provides what, one line each, then TMDB's required notice. */
+.sources {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.sources-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.75rem;
   margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+
+.sources-list div {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.sources-list dt {
+  color: var(--muted);
+}
+
+.sources-list dt::after {
+  content: ":";
+}
+
+.sources-list dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sources-list a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 0.2em;
+}
+
+.sources-list a:hover {
+  text-decoration-color: currentColor;
+}
+
+.sources-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
   color: var(--faint);
+}
+
+@media (max-width: 560px) {
+  .sources-list {
+    flex-direction: column;
+  }
 }
 
 /* Watchlist */
