@@ -4,6 +4,7 @@ every value carries its source so the model can cite it and never has to invent 
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import unicodedata
 from datetime import UTC, datetime, timedelta
@@ -35,9 +36,11 @@ from nido.ranking import (
     shortlist,
 )
 from nido.sources import tmdb as tmdb_source
-from nido.sources.omdb import OmdbClient
+from nido.sources.omdb import OmdbClient, OmdbUnavailable
 from nido.sources.tmdb import TmdbClient
 from nido.store import Store
+
+log = logging.getLogger(__name__)
 
 # Session state key holding the family's banned title keys; the server sets it on every chat turn.
 HIDDEN_STATE_KEY = "hidden_titles"
@@ -224,6 +227,8 @@ ENOUGH_ELIGIBLE = 30
 DETAILS_TTL = timedelta(days=1)
 PROVIDERS_TTL = timedelta(days=7)
 RATING_TTL = timedelta(days=7)
+# How long OMDb is left alone after it fails (its free key has a daily limit).
+OMDB_PAUSE = timedelta(minutes=10)
 
 
 # Discover filters by one country's certification. US ratings are the most complete on TMDB, so
@@ -250,6 +255,7 @@ class Toolbox:
         self._cache = cache
         self._tmdb: TmdbClient | None = None
         self._omdb: OmdbClient | None = None
+        self._omdb_resumes = datetime.min.replace(tzinfo=UTC)
 
     def _clients(self) -> tuple[TmdbClient, OmdbClient | None]:
         if not self._settings.tmdb_token:
@@ -322,7 +328,7 @@ class Toolbox:
 
     async def _imdb_rating(self, ref: TitleRef, imdb_id: str) -> Rating | None:
         _, omdb = self._clients()
-        if omdb is None:
+        if omdb is None or datetime.now(UTC) < self._omdb_resumes:
             return None
 
         async def fetch() -> dict[str, Any]:
@@ -330,7 +336,14 @@ class Toolbox:
             # A miss is cached too, so a title OMDb lacks does not spend a call on every search.
             return {"rating": rating.model_dump(mode="json") if rating else None}
 
-        data, _ = await self._cached(f"omdb:{imdb_id}", RATING_TTL, fetch)
+        try:
+            data, _ = await self._cached(f"omdb:{imdb_id}", RATING_TTL, fetch)
+        except OmdbUnavailable as exc:
+            # The IMDb score is an extra: without it the search still answers, and OMDb is left
+            # alone for a while instead of being asked again for every title.
+            self._omdb_resumes = datetime.now(UTC) + OMDB_PAUSE
+            log.warning("IMDb scores paused for %s: OMDb %s", OMDB_PAUSE, exc)
+            return None
         return Rating.model_validate(data["rating"]) if data.get("rating") else None
 
     async def _candidate(
