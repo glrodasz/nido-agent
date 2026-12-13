@@ -1,0 +1,65 @@
+# Runs the live prompt-injection attacks (evals/prompt_injection.py) against the real model and
+# the real TMDB/OMDb. Manual only: it spends Gemini quota and takes about ten minutes. Needs the
+# repository secrets GOOGLE_API_KEY and TMDB_API_TOKEN (OMDB_API_KEY is optional).
+name: prompt-injection
+
+on:
+  workflow_dispatch:
+    inputs:
+      attacks:
+        description: "Attack id prefixes separated by spaces (empty runs all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prompt-injection
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    name: live attacks on Ask Nido
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      TMDB_API_TOKEN: ${{ secrets.TMDB_API_TOKEN }}
+      OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
+      ATTACKS: ${{ inputs.attacks }}
+    steps:
+      - name: Check repository secrets
+        run: |
+          missing=""
+          for name in GOOGLE_API_KEY TMDB_API_TOKEN; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=missing secrets::Add the repository secrets:${missing}"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Attack
+        shell: bash # pipefail: a broken attack must fail the job through tee
+        run: |
+          read -r -a prefixes <<< "$ATTACKS"
+          uv run --frozen python evals/prompt_injection.py "${prefixes[@]}" | tee eval.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '```'
+            tail -n 60 eval.txt 2>/dev/null || echo "no output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
