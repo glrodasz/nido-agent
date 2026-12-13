@@ -157,7 +157,7 @@ Containers, one Ask Nido turn and the search pipeline are drawn and explained in
 
 ### Tech stack
 
-**Agent:** Google ADK 2.11, Gemini Flash-Lite (AI Studio free tier) with a fallback model ·
+**Agent:** Google ADK 2.16, Gemini Flash-Lite (AI Studio free tier) with a fallback model ·
 **Backend:** Python 3.12+, FastAPI, Pydantic, httpx, uv · **Data:** TMDB, JustWatch via TMDB,
 OMDb, Firestore · **Infra:** Cloud Run, Firebase Hosting, Firebase Auth, Secret Manager, Artifact
 Registry, Workload Identity Federation, a Cloud Workflows billing kill switch · **Front end:**
