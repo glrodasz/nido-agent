@@ -1,3 +1,5 @@
+# Minor and patch updates come grouped, one pull request per ecosystem. A major version comes
+# alone, so it can be tested and reverted by itself.
 version: 2
 updates:
   - package-ecosystem: uv
@@ -7,6 +9,7 @@ updates:
     groups:
       python:
         patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /web
@@ -15,6 +18,7 @@ updates:
     groups:
       web:
         patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
