@@ -397,6 +397,9 @@ MAX_CARDS = SHORTLIST_SIZE
 # Chat sessions whose titles are remembered for the cards; the sessions themselves live in memory
 # too, so this only has to outlast a conversation.
 MAX_REMEMBERED_SESSIONS = 500
+# Titles one family may keep on its watchlist, and titles it may mark: far more than a family
+# uses, and an end to what one account can store.
+MAX_SAVED_TITLES = 1000
 
 
 def _key(item: dict[str, Any]) -> str:
@@ -699,6 +702,7 @@ def create_app(
         "chat": settings.max_chat_turns_per_day,
         "search": settings.max_searches_per_day,
         "related": settings.max_related_per_day,
+        "details": settings.max_details_per_day,
     }
     # Per chat session: every title the tools returned, by key, so later answers get cards.
     session_titles: OrderedDict[tuple[str, str], dict[str, dict[str, Any]]] = OrderedDict()
@@ -706,7 +710,8 @@ def create_app(
     # and the next question are noted as reactions to it. In memory: a cold start only loses that.
     recent_asks: OrderedDict[str, dict[str, Any]] = OrderedDict()
 
-    app = FastAPI(title="Nido", docs_url=None, redoc_url=None)
+    # No interactive docs and no schema: the API is the web app's own, not a public one.
+    app = FastAPI(title="Nido", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.exception_handler(AuthError)
     async def _auth_error(_: Request, exc: AuthError) -> JSONResponse:
@@ -934,7 +939,12 @@ def create_app(
             known.pop(key, None)
         session_titles.move_to_end((user.uid, session.id))
         while len(session_titles) > MAX_REMEMBERED_SESSIONS:
-            session_titles.popitem(last=False)
+            (old_user, old_session), _ = session_titles.popitem(last=False)
+            # The chat itself goes too: sessions live in this one instance's memory, and every
+            # question without a session id starts a new one.
+            forget = getattr(sessions, "delete_session", None)
+            if forget is not None:
+                await forget(app_name=APP_NAME, user_id=old_user, session_id=old_session)
         note = None
         recorder = TurnRecorder()
         log_id = new_log_id()
@@ -1179,10 +1189,17 @@ def create_app(
 
     @app.put("/api/watchlist/{media_type}/{tmdb_id}")
     async def put_watchlist(
-        media_type: MediaType, tmdb_id: int, update: WatchlistUpdate, family: Family
+        media_type: MediaType,
+        tmdb_id: int,
+        update: WatchlistUpdate,
+        family: Family,
+        locale: PageLocale,
     ) -> dict[str, Any]:
         ref = TitleRef(media_type=media_type, tmdb_id=tmdb_id)
-        existing = {i.title.key: i for i in await store.list_watchlist(family)}.get(ref.key)
+        saved = await store.list_watchlist(family)
+        existing = {i.title.key: i for i in saved}.get(ref.key)
+        if existing is None and len(saved) >= MAX_SAVED_TITLES:
+            raise HTTPException(409, message("list_full", locale, limit=MAX_SAVED_TITLES))
         item = WatchlistItem(
             title=ref,
             name=update.name,
@@ -1246,6 +1263,7 @@ def create_app(
             via_type, _, via_id = (via or "").partition(":")
             if not via or not await toolbox.is_related(via_type, int(via_id), key):
                 raise HTTPException(404, "only saved, marked or related titles open here")
+        await take_quota(family, "details", locale)
         try:
             result = await toolbox.details(media_type.value, tmdb_id, profile, locale)
         except RuntimeError as exc:  # missing TMDB token
@@ -1303,14 +1321,20 @@ def create_app(
 
     @app.put("/api/titles/{media_type}/{tmdb_id}")
     async def put_mark(
-        media_type: MediaType, tmdb_id: int, update: MarkUpdate, family: Family
+        media_type: MediaType,
+        tmdb_id: int,
+        update: MarkUpdate,
+        family: Family,
+        locale: PageLocale,
     ) -> dict[str, Any]:
         profile = await store.get_profile(family)
         ref = TitleRef(media_type=media_type, tmdb_id=tmdb_id)
         now = datetime.now(UTC)
-        mark = await store.get_mark(family, ref.key) or TitleMark(
-            title=ref, name=update.name, updated_at=now
-        )
+        mark = await store.get_mark(family, ref.key)
+        if mark is None:
+            if len(await store.list_marks(family)) >= MAX_SAVED_TITLES:
+                raise HTTPException(409, message("list_full", locale, limit=MAX_SAVED_TITLES))
+            mark = TitleMark(title=ref, name=update.name, updated_at=now)
         changes: dict[str, Any] = {
             "name": update.name,
             "year": update.year if update.year is not None else mark.year,

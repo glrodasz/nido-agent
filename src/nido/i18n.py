@@ -270,6 +270,16 @@ MESSAGES: dict[str, dict[str, str]] = {
         "es": "Son muchas colecciones y similares para un solo día. Vuelven mañana.",
         "pt": "São muitas coleções e similares para um dia só. Elas voltam amanhã.",
     },
+    "over_limit_details": {
+        "en": "That is a lot of titles opened for one day. They open again tomorrow.",
+        "es": "Son muchos títulos abiertos para un solo día. Mañana se abren de nuevo.",
+        "pt": "São muitos títulos abertos para um dia só. Amanhã eles abrem de novo.",
+    },
+    "list_full": {
+        "en": "Your family already keeps {limit} titles. Take some off before adding more.",
+        "es": "Tu familia ya guarda {limit} títulos. Quita algunos antes de agregar más.",
+        "pt": "A sua família já guarda {limit} títulos. Tire alguns antes de adicionar mais.",
+    },
     "busy": {
         "en": "The assistant is busy right now. Try again in a minute, or use the filters.",
         "es": "El asistente está ocupado en este momento. Intenta de nuevo en un minuto o usa los "

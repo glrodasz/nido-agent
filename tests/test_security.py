@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from nido import server
 from nido.agent.tools import GUARD_STATE_KEY, PAGE_FILTERS_STATE_KEY, clean_themes
 from nido.asklog import family_tag
 from nido.config import Settings
@@ -245,3 +246,68 @@ def test_a_removed_members_invite_links_stop_working():
     assert c.get("/api/profile", headers=STRANGER).json()["profile"] is None
     # The owner's own links still work.
     assert c.post(f"/api/invites/{invite(c)}", headers=STRANGER).json()["joined"] is True
+
+
+def test_opening_titles_has_a_daily_count_of_its_own():
+    from dataclasses import replace
+
+    # Marking any title and opening it read TMDB and OMDb without spending anything.
+    settings = replace(Settings(store="memory", auth="none"), max_details_per_day=2)
+    c, toolbox = client(settings=settings)
+    c.put("/api/profile", json=PROFILE)
+    for i in (1, 2, 3):
+        put_mark(c, i, seen=True)
+    assert [c.get(f"/api/titles/movie/{i}").status_code for i in (1, 2, 3)] == [200, 200, 429]
+    assert len([x for x in toolbox.calls if "details" in x]) == 2
+    # A title that does not open costs nothing, and searches keep their own count.
+    assert c.get("/api/titles/movie/99").status_code == 404
+    assert c.post("/api/search", json={}).json()["quota"]["used"] == 1
+
+
+def test_a_family_keeps_a_bounded_number_of_titles(monkeypatch):
+    monkeypatch.setattr(server, "MAX_SAVED_TITLES", 2)
+    c, _ = client()
+    c.put("/api/profile", json=PROFILE)
+    saves = [c.put(f"/api/watchlist/movie/{i}", json=TITLE).status_code for i in (1, 2, 3)]
+    marks = [
+        c.put(f"/api/titles/movie/{i}", json={**TITLE, "liked_child": True}).status_code
+        for i in (11, 12, 13)
+    ]
+    assert saves == marks == [200, 200, 409]
+    # What is already kept can still change, and room comes back when a title goes.
+    assert c.put("/api/titles/movie/11", json={**TITLE, "liked_child": False}).status_code == 200
+    assert c.put("/api/titles/movie/13", json={**TITLE, "seen": True}).status_code == 200
+    assert c.put("/api/watchlist/movie/1", json=TITLE).status_code == 200
+
+
+def test_old_chats_are_forgotten_not_kept_in_memory_for_ever(monkeypatch):
+    monkeypatch.setattr(server, "MAX_REMEMBERED_SESSIONS", 2)
+    runner = FakeRunner([event(text="ok")])
+    forgotten: list[str] = []
+
+    async def delete_session(*, app_name: str, user_id: str, session_id: str) -> None:
+        forgotten.append(session_id)
+
+    runner.session_service.delete_session = delete_session  # type: ignore[attr-defined]
+    c, _ = client(runner=runner)
+    c.put("/api/profile", json=PROFILE)
+    ids = [c.post("/api/chat", json={"message": "x"}).json()["session_id"] for _ in range(4)]
+    assert forgotten == ids[:2]
+
+
+def test_the_api_does_not_publish_its_schema():
+    c, _ = client()
+    assert [c.get(p).status_code for p in ("/openapi.json", "/docs", "/redoc")] == [404] * 3
+
+
+def test_the_site_cannot_be_framed_by_another_page():
+    import json
+    from pathlib import Path
+
+    hosting = json.loads((Path(__file__).parent.parent / "firebase.json").read_text())["hosting"]
+    (everywhere,) = [h["headers"] for h in hosting["headers"] if h["source"] == "**"]
+    sent = {h["key"]: h["value"] for h in everywhere}
+    assert sent["X-Frame-Options"] == "SAMEORIGIN"
+    assert sent["Content-Security-Policy"] == "frame-ancestors 'self'"
+    # The full policy only reports for now: it has not been tried against real sign-in yet.
+    assert "default-src 'self'" in sent["Content-Security-Policy-Report-Only"]

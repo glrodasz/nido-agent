@@ -3,7 +3,8 @@
 Firebase Hosting forwards /api/** to a public Cloud Run service, so the service itself must decide
 who may use it. The web app signs in with Google through Firebase Auth and sends the ID token as
 `Authorization: Bearer <token>`; the token is verified here against Google's public certificates
-(no service account needed). Any verified Google account gets through and gets a family of its own
+(no service account needed). Any verified Google account gets through (a token from another
+sign-in provider does not) and gets a family of its own
 (server.py); families whose owner is in NIDO_ALLOWED_EMAILS have no daily quota.
 """
 
@@ -21,6 +22,7 @@ CERTS_URL = (
     "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
 )
 CERTS_MAX_AGE_S = 3600
+SIGN_IN_PROVIDER = "google.com"
 LOCAL_UID = "local"
 
 
@@ -69,6 +71,11 @@ class FirebaseVerifier:
             raise AuthError(401, "invalid or expired sign-in token") from exc
         if claims.get("iss") != f"https://securetoken.google.com/{self._project}":
             raise AuthError(401, "token was not issued for this project")
+        # Nido signs in with Google only. Another provider switched on in the Firebase console
+        # (email and password, anonymous) must not open the API by itself.
+        provider = (claims.get("firebase") or {}).get("sign_in_provider")
+        if provider != SIGN_IN_PROVIDER:
+            raise AuthError(403, "sign in with Google")
         uid = claims.get("sub") or claims.get("user_id")
         if not uid:
             raise AuthError(401, "token has no user")
