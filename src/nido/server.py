@@ -710,7 +710,8 @@ def create_app(
     # and the next question are noted as reactions to it. In memory: a cold start only loses that.
     recent_asks: OrderedDict[str, dict[str, Any]] = OrderedDict()
 
-    app = FastAPI(title="Nido", docs_url=None, redoc_url=None)
+    # No interactive docs and no schema: the API is the web app's own, not a public one.
+    app = FastAPI(title="Nido", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.exception_handler(AuthError)
     async def _auth_error(_: Request, exc: AuthError) -> JSONResponse:

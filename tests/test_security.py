@@ -293,3 +293,21 @@ def test_old_chats_are_forgotten_not_kept_in_memory_for_ever(monkeypatch):
     c.put("/api/profile", json=PROFILE)
     ids = [c.post("/api/chat", json={"message": "x"}).json()["session_id"] for _ in range(4)]
     assert forgotten == ids[:2]
+
+
+def test_the_api_does_not_publish_its_schema():
+    c, _ = client()
+    assert [c.get(p).status_code for p in ("/openapi.json", "/docs", "/redoc")] == [404] * 3
+
+
+def test_the_site_cannot_be_framed_by_another_page():
+    import json
+    from pathlib import Path
+
+    hosting = json.loads((Path(__file__).parent.parent / "firebase.json").read_text())["hosting"]
+    (everywhere,) = [h["headers"] for h in hosting["headers"] if h["source"] == "**"]
+    sent = {h["key"]: h["value"] for h in everywhere}
+    assert sent["X-Frame-Options"] == "SAMEORIGIN"
+    assert sent["Content-Security-Policy"] == "frame-ancestors 'self'"
+    # The full policy only reports for now: it has not been tried against real sign-in yet.
+    assert "default-src 'self'" in sent["Content-Security-Policy-Report-Only"]
