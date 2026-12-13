@@ -138,6 +138,14 @@ const en = {
     nameMissesBody: "Outside your filters",
     alreadySeen: "Already seen · {n}",
   },
+  sources: {
+    title: "Data sources",
+    titles: "Titles and posters",
+    whereToWatch: "Where to watch",
+    ratings: "Ratings",
+    ratingsSource: "IMDb, via OMDb",
+    disclaimer: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  },
   feedback: {
     question: "Was this helpful?",
     up: "Helpful",

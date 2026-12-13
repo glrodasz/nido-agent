@@ -767,7 +767,32 @@ export default function Finder({
             </Fragment>
           ))}
           </div>
-          <p class="attribution muted">{config.attribution}</p>
+          <footer class="sources">
+            <p class="eyebrow">{t.sources.title}</p>
+            <dl class="sources-list">
+              <div>
+                <dt>{t.sources.titles}</dt>
+                <dd>
+                  <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">
+                    TMDB
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt>{t.sources.whereToWatch}</dt>
+                <dd>
+                  <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">
+                    JustWatch
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt>{t.sources.ratings}</dt>
+                <dd>{t.sources.ratingsSource}</dd>
+              </div>
+            </dl>
+            <p class="sources-note">{t.sources.disclaimer}</p>
+          </footer>
         </section>
       )}
     </div>

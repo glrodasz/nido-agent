@@ -139,6 +139,14 @@ const pt: Messages = {
     nameMissesBody: "Fora dos seus filtros",
     alreadySeen: "Já vistas · {n}",
   },
+  sources: {
+    title: "Fontes de dados",
+    titles: "Títulos e pôsteres",
+    whereToWatch: "Onde assistir",
+    ratings: "Notas",
+    ratingsSource: "IMDb, via OMDb",
+    disclaimer: "Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.",
+  },
   feedback: {
     question: "Ajudou?",
     up: "Ajudou",
