@@ -18,8 +18,8 @@
     "@astrojs/preact": "^6.1.7",
     "@dicebear/core": "^9.4.3",
     "@dicebear/thumbs": "^9.4.3",
-    "astro": "~7.5.0",
-    "firebase": "^13.5.0",
+    "astro": "~7.5.2",
+    "firebase": "^13.5.1",
     "preact": "^10.29.8"
   },
   "devDependencies": {
