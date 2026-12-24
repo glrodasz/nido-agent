@@ -275,6 +275,16 @@ MESSAGES: dict[str, dict[str, str]] = {
         "es": "Son muchos títulos abiertos para un solo día. Mañana se abren de nuevo.",
         "pt": "São muitos títulos abertos para um dia só. Amanhã eles abrem de novo.",
     },
+    "over_limit_everyone": {
+        "en": "Nido has reached today's limit for all families together. It comes back tomorrow.",
+        "es": "Nido llegó al límite de hoy para todas las familias juntas. Vuelve mañana.",
+        "pt": "O Nido atingiu o limite de hoje para todas as famílias juntas. Ele volta amanhã.",
+    },
+    "too_fast": {
+        "en": "That is a lot in one minute. Wait a moment and try again.",
+        "es": "Son muchas solicitudes en un minuto. Espera un momento e intenta de nuevo.",
+        "pt": "São muitas solicitações em um minuto. Espere um momento e tente de novo.",
+    },
     "list_full": {
         "en": "Your family already keeps {limit} titles. Take some off before adding more.",
         "es": "Tu familia ya guarda {limit} títulos. Quita algunos antes de agregar más.",

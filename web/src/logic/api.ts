@@ -23,6 +23,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    // Set on a 429 that is not the family's own daily quota: all families' cap, or too fast.
+    readonly retryAfter: string | null = null,
   ) {
     super(message);
   }
@@ -57,7 +59,9 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs?:
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     // The server explains its own errors; a bare page from the hosting in front of it does not.
-    if (typeof data.detail === "string") throw new ApiError(response.status, data.detail);
+    if (typeof data.detail === "string") {
+      throw new ApiError(response.status, data.detail, response.headers.get("Retry-After"));
+    }
     throw new ApiError(response.status, response.status === 504 ? t.app.tooSlow : t.app.somethingWrong);
   }
   return data as T;

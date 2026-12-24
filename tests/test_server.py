@@ -766,9 +766,9 @@ class HeaderAuthenticator:
         return User(uid=uid, email=f"{uid}@example.com", allowed=uid in {"parent", "grandma"})
 
 
-def family_client(store: MemoryStore | None = None) -> TestClient:
+def family_client(store: MemoryStore | None = None, settings: Settings | None = None) -> TestClient:
     app = create_app(
-        Settings(store="memory", auth="firebase"),
+        settings or Settings(store="memory", auth="firebase"),
         store=store or MemoryStore(),
         toolbox=FakeToolbox(),
         authenticator=HeaderAuthenticator(),  # type: ignore[arg-type]
@@ -1279,3 +1279,125 @@ def test_name_matches_that_do_not_fit_stay_above_the_filters_picks():
     assert body["from_filters"] is True
     assert [r["tmdb_id"] for r in body["results"]["results"]] == [1]
     assert [r["tmdb_id"] for r in body["results"]["name_misses"]] == [77]
+
+
+def _edit_ages(c: TestClient, ages: list[int]) -> dict[str, Any]:
+    c.put("/api/profile", json={**PROFILE, "children_ages": ages})
+    response = c.get("/api/daily")
+    assert response.status_code == 200
+    return response.json()
+
+
+class AgedToolbox(FakeToolbox):
+    """Titles named after the youngest age they were found for."""
+
+    async def search(self, **kwargs: Any) -> dict[str, Any]:
+        self.calls.append(kwargs)
+        kind, youngest = kwargs["media_type"], min(kwargs["children_ages"])
+        found = [{"title": f"for {youngest}", "media_type": kind, "tmdb_id": youngest}]
+        return {"regions": ["SE"], "results": found}
+
+
+def _titles(body: dict[str, Any]) -> set[str]:
+    return {r["title"] for r in body["results"]}
+
+
+def test_daily_builds_stop_at_the_bound_and_fall_back_to_the_newest_safe_picks():
+    settings = Settings(store="memory", auth="none", max_daily_builds_per_day=3)
+    c, toolbox = client(settings=settings, toolbox=AgedToolbox())
+    for age in (4, 7, 12):
+        assert _titles(_edit_ages(c, [age])) == {f"for {age}"}
+    assert len(toolbox.calls) == 6
+    assert _titles(_edit_ages(c, [13])) == {"for 12"}
+    # Newest that is safe, never the newer picks made for an older child.
+    assert _titles(_edit_ages(c, [9])) == {"for 7"}
+    assert _titles(_edit_ages(c, [15, 5])) == {"for 4"}
+    assert _edit_ages(c, [3])["results"] == []
+    assert len(toolbox.calls) == 6
+    assert _titles(_edit_ages(c, [7])) == {"for 7"}  # its own picks are still cached
+    assert c.post("/api/search", json={}).json()["quota"]["used"] == 1
+
+
+def test_daily_fallback_keeps_the_page_language_and_drops_banned_titles():
+    settings = Settings(store="memory", auth="none", max_daily_builds_per_day=1)
+    c, _ = client(settings=settings, toolbox=AgedToolbox())
+    _edit_ages(c, [6])
+    assert c.get("/api/daily", headers={"X-Nido-Locale": "es"}).json()["results"] == []
+    c.put("/api/titles/movie/6", json={"name": "x", "ban": {"scope": "always"}})
+    assert [r["media_type"] for r in _edit_ages(c, [8])["results"]] == ["tv"]
+
+
+def test_daily_fallback_ends_after_two_days(monkeypatch):
+    import nido.store
+
+    settings = Settings(store="memory", auth="none", max_daily_builds_per_day=1)
+    c, _ = client(settings=settings, toolbox=AgedToolbox())
+    _edit_ages(c, [6])
+    for hours, expected in ((47, {"for 6"}), (49, set())):
+        later = datetime.now(UTC) + timedelta(hours=hours)
+        monkeypatch.setattr(nido.store, "_now", lambda later=later: later)
+        assert _titles(c.get("/api/daily").json()) == expected
+
+
+def test_families_share_a_daily_cap_and_allowlisted_ones_stay_out_of_it():
+    settings = Settings(
+        store="memory",
+        auth="firebase",
+        allowed_emails=("parent@example.com",),
+        max_searches_per_day=2,
+        global_searches_per_day=3,
+    )
+    c = family_client(settings=settings)
+    other = {"Authorization": "other"}
+    for who in (ME, STRANGER, other):
+        c.put("/api/profile", json=PROFILE, headers=who)
+
+    def search(who: dict[str, str], locale: str = "en"):
+        return c.post("/api/search", json={}, headers={**who, "X-Nido-Locale": locale})
+
+    for _ in range(5):
+        assert search(ME).status_code == 200  # no limit, and none of it counts for the others
+    assert [search(STRANGER).status_code for _ in range(4)] == [200, 200, 429, 429]
+    assert "Retry-After" not in search(STRANGER).headers  # the family's own quota
+    # What the stranger was refused left the shared cap alone: one search remains.
+    assert search(other).status_code == 200
+    over = search(other, "es")
+    assert over.status_code == 429 and "todas las familias" in over.json()["detail"]
+    assert 0 < int(over.headers["Retry-After"]) <= 86400
+    assert search(ME).status_code == 200
+    # Each kind has its own cap.
+    assert c.get("/api/titles/movie/1/related/similar", headers=other).status_code == 200
+
+
+def test_the_shared_cap_on_daily_builds_leaves_the_page_without_picks_not_broken():
+    settings = Settings(store="memory", auth="firebase", global_daily_builds_per_day=1)
+    c = family_client(settings=settings)
+    for who, count in ((ME, 1), (STRANGER, 0)):
+        c.put("/api/profile", json=PROFILE, headers=who)
+        body = c.get("/api/daily", headers=who)
+        assert body.status_code == 200 and (len(body.json()["results"]) > 0) == bool(count)
+
+
+def test_one_person_keeps_a_pace_per_minute(monkeypatch):
+    now = datetime(2026, 1, 1, 12, 0, 30, tzinfo=UTC)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return now
+
+    monkeypatch.setattr(server, "datetime", Clock)
+    c = family_client(settings=Settings(store="memory", auth="firebase", max_requests_per_minute=2))
+    for who in (ME, STRANGER, PARTNER):
+        c.put("/api/profile", json=PROFILE, headers=who)
+
+    def search(who: dict[str, str]):
+        return c.post("/api/search", json={}, headers=who)
+
+    assert [search(STRANGER).status_code for _ in range(2)] == [200, 200]
+    over = c.get("/api/titles/movie/1/related/similar", headers=STRANGER)  # one pace for all
+    assert over.status_code == 429 and over.headers["Retry-After"] == "60"
+    assert search(PARTNER).status_code == 200
+    assert [search(ME).status_code for _ in range(3)] == [200] * 3  # allowlisted
+    now += timedelta(minutes=1)
+    assert search(STRANGER).json()["quota"]["used"] == 3  # the refused one never counted
