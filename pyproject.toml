@@ -6,14 +6,14 @@ readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
-  "fastapi>=0.115",
-  "google-adk==2.16.1",
-  "google-auth>=2.30",
-  "google-cloud-firestore>=2.19",
-  "httpx>=0.27",
-  "pydantic>=2.11",
+  "fastapi>=0.168.1",
+  "google-adk==2.17.0",
+  "google-auth>=2.63.7",
+  "google-cloud-firestore>=2.34.3",
+  "httpx>=0.29.0",
+  "pydantic>=2.14.4",
   "python-dotenv>=1.0",
-  "uvicorn>=0.30",
+  "uvicorn>=0.58.0",
 ]
 
 [project.scripts]
@@ -21,10 +21,10 @@ nido = "nido.cli:main"
 
 [dependency-groups]
 dev = [
-  "pytest>=8.3",
-  "pytest-asyncio>=0.24",
+  "pytest>=9.2.0",
+  "pytest-asyncio>=1.5.0",
   "respx>=0.21",
-  "ruff>=0.7",
+  "ruff>=0.17.7",
 ]
 
 [build-system]
