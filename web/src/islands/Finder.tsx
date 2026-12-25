@@ -790,6 +790,16 @@ export default function Finder({
                 <dt>{t.sources.ratings}</dt>
                 <dd>{t.sources.ratingsSource}</dd>
               </div>
+              {config.languages_enabled && (
+                <div>
+                  <dt>{t.sources.languages}</dt>
+                  <dd>
+                    <a href="https://www.movieofthenight.com/" target="_blank" rel="noopener noreferrer">
+                      Streaming Availability API
+                    </a>
+                  </dd>
+                </div>
+              )}
             </dl>
             <p class="sources-note">{t.sources.disclaimer}</p>
           </footer>

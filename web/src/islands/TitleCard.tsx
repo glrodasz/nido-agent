@@ -10,7 +10,6 @@ import {
   sortOffers,
   trailerFor,
   verdictFor,
-  verifiedAgo,
   yearSpan,
 } from "../logic/format";
 import type { ComponentChildren } from "preact";
@@ -20,6 +19,7 @@ import MediaViewer, { type Media } from "./MediaViewer";
 import RelatedTitles from "./RelatedTitles";
 import Spinner from "./Spinner";
 import TitleMarks, { BanChoice, canAgeBan } from "./TitleMarks";
+import WhereToWatch from "./WhereToWatch";
 
 interface Props {
   result: TitleResult;
@@ -258,31 +258,7 @@ export default function TitleCard({
             </p>
           </section>
 
-          <section class="facts">
-            <h4>{t.card.whereToWatch}</h4>
-            {sorted.length === 0 ? (
-              <p class="muted">{t.card.noOffersFound}</p>
-            ) : (
-              <ul class="offers">
-                {sorted.map((o) => (
-                  <li key={`${o.region}-${o.provider}-${o.access}`}>
-                    <span class={isIncluded(o, services) ? "dot dot-ok" : "dot"} aria-hidden="true" />
-                    {o.link ? (
-                      <a href={o.link} target="_blank" rel="noopener">
-                        {o.provider}
-                      </a>
-                    ) : (
-                      o.provider
-                    )}{" "}
-                    <span class="muted">
-                      {accessLabel(o.access)}
-                      {showRegion ? ` · ${o.region}` : ""} · {fmt(t.card.checked, { when: verifiedAgo(o.verified_at) })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <WhereToWatch result={result} offers={sorted} services={services} showRegion={showRegion} />
 
           {(result.why.length > 0 || (nearMiss && result.cautions.length > 0)) && (
             <section class="facts">

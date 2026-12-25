@@ -927,6 +927,34 @@ def test_related_titles_have_their_own_daily_limit_and_leave_searches_alone():
     assert c.post("/api/search", json={"media_type": "movie"}).json()["quota"]["used"] == 1
 
 
+def test_title_languages_are_off_without_a_key_and_per_family_otherwise():
+    off = Settings(store="memory", auth="none", streaming_key=None)
+    c, _ = client(settings=off)
+    assert c.get("/api/titles/movie/1/languages").json() == {"enabled": False, "regions": []}
+
+    asked: list[tuple[str, int, str]] = []
+
+    async def fetch(media_type: str, tmdb_id: int, region: str):
+        asked.append((media_type, tmdb_id, region))
+        return [{"service": "netflix", "name": "Netflix", "audios": ["eng"], "subtitles": []}]
+
+    settings = Settings(store="memory", auth="none", max_family_language_lookups_per_day=1)
+    store = MemoryStore()
+    c, _ = client(
+        settings=settings, store=store, languages=server.Languages(settings, store, fetch)
+    )
+    assert c.get("/api/titles/movie/1/languages").status_code == 409
+    c.put("/api/profile", json=PROFILE)
+    body = c.get("/api/titles/movie/1/languages").json()
+    assert [r["region"] for r in body["regions"]] == ["SE", "NO"]
+    assert body["regions"][0]["services"][0]["audios"] == ["eng"]
+    # The family's one lookup went to SE; NO waits for tomorrow, and cached SE stays free.
+    assert body["regions"][1]["status"] == "over_limit"
+    assert asked == [("movie", 1, "SE")]
+    again = c.get("/api/titles/movie/1/languages").json()
+    assert again["regions"][0]["services"] and len(asked) == 1
+
+
 def test_chat_answers_in_the_page_language_and_translates_the_cards():
     card = {**RESULT["results"][0], "why": ["Included in your subscriptions."]}
     found = {**RESULT, "results": [card]}

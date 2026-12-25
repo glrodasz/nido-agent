@@ -153,7 +153,8 @@ jobs:
           # break the deploy (the filter search still works).
           secrets=""
           for pair in TMDB_API_TOKEN=nido-tmdb-token OMDB_API_KEY=nido-omdb-key \
-                      GOOGLE_API_KEY=nido-gemini-key; do
+                      GOOGLE_API_KEY=nido-gemini-key \
+                      STREAMING_AVAILABILITY_API_KEY=nido-streaming-key; do
             if gcloud secrets versions describe latest --secret="${pair#*=}" >/dev/null 2>&1; then
               secrets="${secrets:+${secrets},}${pair}:latest"
             else

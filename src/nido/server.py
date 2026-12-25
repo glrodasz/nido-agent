@@ -104,6 +104,7 @@ from nido.auth import Authenticator, AuthError, FirebaseVerifier, User
 from nido.catalog import SERVICES, SERVICES_BY_KEY
 from nido.config import Settings, llm_credentials_available
 from nido.i18n import LANGUAGE_NAMES, localize_output, message, request_locale
+from nido.languages import Languages
 from nido.models import (
     ADULT_AGE,
     Ban,
@@ -686,12 +687,14 @@ def create_app(
     toolbox: Any | None = None,
     runner: Any | None = None,
     authenticator: Authenticator | None = None,
+    languages: Languages | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     store = store or build_store(
         settings.store, project=settings.gcp_project, database=settings.firestore_database
     )
     toolbox = toolbox or Toolbox(settings, cache=store)
+    languages = languages or Languages(settings, store)
     if authenticator is None:
         verifier = (
             FirebaseVerifier(settings.firebase_project, settings.allowed_emails)
@@ -850,6 +853,7 @@ def create_app(
             "categories": [c.value for c in GuidanceCategory if c is not GuidanceCategory.OTHER],
             "default_regions": list(settings.regions),
             "chat_enabled": runner is not None,
+            "languages_enabled": languages.enabled,
             "auth": authenticator.mode,
             "attribution": message("attribution", locale),
         }
@@ -1351,6 +1355,24 @@ def create_app(
             raise HTTPException(502, message("source_down", locale)) from exc
         output = localize_output(with_marks({"results": [result]}, marks, profile), locale) or {}
         return {"result": output["results"][0]}
+
+    @app.get("/api/titles/{media_type}/{tmdb_id}/languages", dependencies=[Depends(steady_pace)])
+    async def title_languages(
+        media_type: MediaType, tmdb_id: int, family: Family
+    ) -> dict[str, Any]:
+        """Audio and subtitle languages per service in the family's regions, for Details."""
+        if not languages.enabled:
+            return {"enabled": False, "regions": []}
+        profile = await require_profile(family)
+        owner = await store.get_member(family)
+        unlimited = bool(owner and owner.email and owner.email.lower() in settings.allowed_emails)
+
+        async def spend() -> bool:
+            limit = None if unlimited else settings.max_family_language_lookups_per_day
+            today = datetime.now(UTC).date()
+            return await store.take_quota(family, "languages", today, limit) is not None
+
+        return await languages.lookup(media_type.value, tmdb_id, profile.regions, spend)
 
     @app.get(
         "/api/titles/{media_type}/{tmdb_id}/related/{kind}", dependencies=[Depends(steady_pace)]
