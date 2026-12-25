@@ -35,6 +35,18 @@ SHOW = {
                 "subtitles": [{"closedCaptions": False, "locale": {"language": "spa"}}],
             },
             {
+                "service": {"id": "prime", "name": "Prime Video"},
+                "type": "addon",
+                "audios": [{"language": "fra"}],
+                "subtitles": [],
+            },
+            {
+                "service": {"id": "prime", "name": "Prime Video"},
+                "type": "subscription",
+                "audios": [{"language": "nob"}, {"language": "eng"}],
+                "subtitles": [],
+            },
+            {
                 "service": {"id": "viaplay", "name": "Viaplay"},
                 "type": "rent",
                 "audios": [{"language": "swe"}],
@@ -56,6 +68,15 @@ def test_languages_merge_every_option_of_a_service():
             "audios": ["eng", "swe", "spa-419"],
             "subtitles": ["swe", "eng", "spa"],
             "closed_captions": ["eng"],
+        },
+        {
+            "service": "prime_video",
+            "name": "Prime Video",
+            "access": ["addon", "subscription"],
+            # The add-on's French is not what the subscription plays; nob is shown as nor.
+            "audios": ["nor", "eng"],
+            "subtitles": [],
+            "closed_captions": [],
         },
         {
             "service": None,

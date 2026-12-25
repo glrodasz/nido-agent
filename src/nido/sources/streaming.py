@@ -69,57 +69,71 @@ class StreamingClient:
         return parse_languages(response.json(), country)
 
 
+# Two codes for one language in the API's answers; Nido shows one name.
+SAME_LANGUAGE = {"nob": "nor"}
+
+# What a family's own subscription plays: its languages win over an add-on, rental or purchase,
+# which can carry other ones.
+INCLUDED = ("subscription", "free")
+
+
 def _locale(item: dict[str, Any]) -> str | None:
     language = str(item.get("language") or "").strip().lower()
     if not language:
         return None
+    language = SAME_LANGUAGE.get(language, language)
     region = str(item.get("region") or "").strip().upper()
     return f"{language}-{region}" if region else language
 
 
-def parse_languages(show: dict[str, Any], country: str) -> list[dict[str, Any]]:
-    """One entry per service, in the API's order, with every option's languages merged.
+def _add(found: list[str], code: str | None) -> None:
+    if code and code not in found:
+        found.append(code)
 
-    A service lists one option per way to watch (subscription, add-on, rent, buy, HD, 4K); the
-    languages are the union of them all, in first-seen order.
+
+def parse_languages(show: dict[str, Any], country: str) -> list[dict[str, Any]]:
+    """One entry per service, in the API's order, with its options' languages merged.
+
+    A service lists one option per way to watch (subscription, add-on, rent, buy, HD, 4K). When
+    it is included in a subscription or free, only those options count; otherwise all of them,
+    in first-seen order.
     """
     options = (show.get("streamingOptions") or {}).get(country.lower()) or []
-    services: dict[str, dict[str, Any]] = {}
+    by_service: dict[str, list[dict[str, Any]]] = {}
     for option in options:
-        info = option.get("service") or {}
-        service_id = str(info.get("id") or "").strip().lower()
-        if not service_id:
-            continue
-        entry = services.setdefault(
-            service_id,
+        service_id = str((option.get("service") or {}).get("id") or "").strip().lower()
+        if service_id:
+            by_service.setdefault(service_id, []).append(option)
+    services: list[dict[str, Any]] = []
+    for service_id, all_options in by_service.items():
+        info = all_options[0].get("service") or {}
+        key = SERVICE_KEYS.get(service_id)
+        access: list[str] = []
+        for option in all_options:
+            _add(access, str(option.get("type") or "") or None)
+        included = [o for o in all_options if o.get("type") in INCLUDED]
+        audios: list[str] = []
+        subtitles: list[str] = []
+        captions: list[str] = []
+        for option in included or all_options:
+            for audio in option.get("audios") or []:
+                _add(audios, _locale(audio))
+            for subtitle in option.get("subtitles") or []:
+                code = _locale(subtitle.get("locale") or {})
+                _add(subtitles, code)
+                if subtitle.get("closedCaptions"):
+                    _add(captions, code)
+        services.append(
             {
-                "service": SERVICE_KEYS.get(service_id),
-                "name": str(info.get("name") or service_id),
-                "access": [],
-                "audios": [],
-                "subtitles": [],
-                "closed_captions": [],
-            },
+                "service": key,
+                "name": SERVICES_BY_KEY[key].name if key else str(info.get("name") or service_id),
+                "access": access,
+                "audios": audios,
+                "subtitles": subtitles,
+                "closed_captions": captions,
+            }
         )
-        access = str(option.get("type") or "")
-        if access and access not in entry["access"]:
-            entry["access"].append(access)
-        for audio in option.get("audios") or []:
-            code = _locale(audio)
-            if code and code not in entry["audios"]:
-                entry["audios"].append(code)
-        for subtitle in option.get("subtitles") or []:
-            code = _locale(subtitle.get("locale") or {})
-            if not code:
-                continue
-            if code not in entry["subtitles"]:
-                entry["subtitles"].append(code)
-            if subtitle.get("closedCaptions") and code not in entry["closed_captions"]:
-                entry["closed_captions"].append(code)
-    for entry in services.values():
-        if entry["service"] in SERVICES_BY_KEY:
-            entry["name"] = SERVICES_BY_KEY[entry["service"]].name
-    return list(services.values())
+    return services
 
 
 __all__ = ["SOURCE", "StreamingClient", "StreamingUnavailable", "parse_languages"]
