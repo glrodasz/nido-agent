@@ -11,6 +11,7 @@ import type {
   MediaType,
   Profile,
   SearchResult,
+  TitleLanguages,
   TitleMark,
   TitleResult,
   WatchlistItem,
@@ -117,6 +118,9 @@ export const api = {
       "GET",
       `/titles/${mediaType}/${tmdbId}/related/${kind}${age === undefined ? "" : `?age=${age}`}`,
     ),
+  /** Audio and subtitles per service in the family's regions, for a card's Details. */
+  languages: (mediaType: MediaType, tmdbId: number) =>
+    call<TitleLanguages>("GET", `/titles/${mediaType}/${tmdbId}/languages`),
   mark: (t: TitleInfo, change: MarkChange) =>
     call<{ item: TitleMark }>("PUT", `/titles/${t.media_type}/${t.tmdb_id}`, {
       name: t.title,

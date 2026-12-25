@@ -3,8 +3,8 @@
 #
 #   PROJECT_ID=my-project ./infra/bootstrap.sh
 #
-# Optional: export TMDB_API_TOKEN, OMDB_API_KEY and GOOGLE_API_KEY first and they are stored in
-# Secret Manager (only when the secret has no version yet; never overwritten).
+# Optional: export TMDB_API_TOKEN, OMDB_API_KEY, GOOGLE_API_KEY and STREAMING_AVAILABILITY_API_KEY
+# first and they are stored in Secret Manager (only when the secret has no version yet; never overwritten).
 #
 # Idempotent: every resource is created only if a describe call says it is missing; IAM bindings
 # are re-applied (a no-op when they exist). The script never changes your gcloud configuration.
@@ -50,7 +50,8 @@ BILLING_SA="${BILLING_CAP_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # secret name -> environment variable that may hold its first value
-SECRETS=(nido-tmdb-token:TMDB_API_TOKEN nido-omdb-key:OMDB_API_KEY nido-gemini-key:GOOGLE_API_KEY)
+SECRETS=(nido-tmdb-token:TMDB_API_TOKEN nido-omdb-key:OMDB_API_KEY nido-gemini-key:GOOGLE_API_KEY
+  nido-streaming-key:STREAMING_AVAILABILITY_API_KEY)
 
 APIS=(
   run.googleapis.com

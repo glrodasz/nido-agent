@@ -26,6 +26,11 @@ class Settings:
     # Data sources. TMDB takes the v4 "API Read Access Token" (a bearer token), not the v3 key.
     tmdb_token: str | None = field(default_factory=lambda: os.getenv("TMDB_API_TOKEN"))
     omdb_key: str | None = field(default_factory=lambda: os.getenv("OMDB_API_KEY"))
+    # Streaming Availability API (Movie of the Night or RapidAPI key): audio and subtitle
+    # languages per service. Unset hides them.
+    streaming_key: str | None = field(
+        default_factory=lambda: os.getenv("STREAMING_AVAILABILITY_API_KEY")
+    )
 
     # Default catalog regions (comma-separated ISO codes) when a request names none.
     regions: tuple[str, ...] = field(default_factory=lambda: _env_regions("NIDO_REGIONS"))
@@ -81,6 +86,15 @@ class Settings:
     # generous count. Without one, marking any title and opening it read TMDB and OMDb for free.
     max_details_per_day: int = field(
         default_factory=lambda: _env_int("NIDO_MAX_DETAILS_PER_DAY", 300)
+    )
+    # Language lookups on the Streaming Availability API, for all families together: its free
+    # plan is about 1,000 calls a month. Cached answers are free; only misses count.
+    max_language_lookups_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_MAX_LANGUAGE_LOOKUPS_PER_DAY", 30)
+    )
+    # The same lookups for one family, so no family spends everyone's budget.
+    max_family_language_lookups_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_MAX_FAMILY_LANGUAGE_LOOKUPS_PER_DAY", 10)
     )
     # Built web app (web/dist) to serve at "/", for single-origin local runs. Firebase Hosting
     # serves it in production.
