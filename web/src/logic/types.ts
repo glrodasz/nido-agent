@@ -26,6 +26,28 @@ export interface Offer {
   verified_at: string;
 }
 
+/** Audio and subtitle languages of one service in one region (Streaming Availability API). */
+export interface ServiceLanguages {
+  service: string | null;
+  name: string;
+  // ISO 639-2 codes, with a region when the API names one ("spa-419").
+  audios: string[];
+  subtitles: string[];
+}
+
+export interface RegionLanguages {
+  region: string;
+  services: ServiceLanguages[];
+  // Set when the region could not be read: today's lookups are spent, or the API failed.
+  status?: "over_limit" | "unavailable";
+}
+
+export interface TitleLanguages {
+  // False when the server has no key: the card shows nothing about languages.
+  enabled: boolean;
+  regions: RegionLanguages[];
+}
+
 export interface Classification {
   value: string;
   issuer: string;
@@ -195,6 +217,8 @@ export interface AppConfig {
   categories: string[];
   default_regions: string[];
   chat_enabled: boolean;
+  // Whether card Details show audio and subtitles per service.
+  languages_enabled?: boolean;
   auth: "firebase" | "none";
   attribution: string;
 }

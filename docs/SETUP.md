@@ -60,8 +60,8 @@ What it creates:
 |---|---|
 | Firestore `(default)` | native mode; TTL policy on `cache.expire_at` |
 | Artifact Registry `nido` | Docker, keeps the 5 most recent images |
-| Secrets `nido-tmdb-token`, `nido-omdb-key`, `nido-gemini-key` | values from the environment on first run only |
-| `nido-api@` | Cloud Run identity: `datastore.user`, `logging.logWriter`, `secretAccessor` on the three secrets |
+| Secrets `nido-tmdb-token`, `nido-omdb-key`, `nido-gemini-key`, `nido-streaming-key` | values from the environment on first run only |
+| `nido-api@` | Cloud Run identity: `datastore.user`, `logging.logWriter`, `secretAccessor` on the four secrets |
 | `nido-github@` | deploys: `artifactregistry.writer`, `run.developer`, `firebasehosting.admin`, `firebaserules.admin`, `serviceUsageConsumer`, `serviceAccountUser` on `nido-api`, `secretmanager.viewer` on the secrets |
 | Workload Identity Federation | pool and provider `github`, restricted to `glrodasz/nido-agent` on `main` |
 | Cloud Run `nido-api` | placeholder image until the first deploy; public invoker (see below), max 1 instance |

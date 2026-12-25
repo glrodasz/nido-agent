@@ -4390,3 +4390,39 @@ button.related-open:hover:not(:disabled) .related-poster {
   padding-top: 0.25rem;
   border-top: 0;
 }
+
+/* A card's Details: the audio and subtitle languages under each offer. */
+.offer-languages {
+  margin: 0.1rem 0 0.35rem 0.9rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.offer-languages > div {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.offer-languages dt {
+  font-weight: 600;
+  color: var(--text);
+  flex: none;
+}
+
+.offer-languages dt::after {
+  content: ":";
+}
+
+.offer-languages dd {
+  margin: 0;
+}
+
+.offer-languages .link {
+  font-size: inherit;
+}
+
+.languages-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}

@@ -175,6 +175,8 @@ change:
 | `TMDB_API_TOKEN` | (required) | TMDB v4 API Read Access Token, not the v3 key |
 | `OMDB_API_KEY` | unset | IMDb scores; without it cards show no IMDb score |
 | `GOOGLE_API_KEY` | unset | Gemini for Ask Nido; without it chat is off |
+| `STREAMING_AVAILABILITY_API_KEY` | unset | audio and subtitles per service in card Details; without it they are hidden |
+| `NIDO_MAX_LANGUAGE_LOOKUPS_PER_DAY` / `NIDO_MAX_FAMILY_LANGUAGE_LOOKUPS_PER_DAY` | `30` / `10` | uncached language lookups per day for all families / per family (cached 14 days) |
 | `NIDO_REGIONS` | `SE` | default catalog regions, comma-separated |
 | `NIDO_MODEL` / `NIDO_FALLBACK_MODEL` | `gemini-3.1-flash-lite` / `gemini-3.5-flash-lite` | main model and the one used on 429/5xx (`none` turns the fallback off) |
 | `NIDO_MAX_LLM_CALLS` | `8` | model calls per chat turn |
@@ -190,7 +192,7 @@ The full list, with the GCP and GitHub variables, is in [docs/SETUP.md](docs/SET
 |---|---|
 | `src/nido/models.py` | Data model with provenance |
 | `src/nido/catalog.py` | Supported services, official classification systems |
-| `src/nido/sources/` | TMDB and OMDb clients |
+| `src/nido/sources/` | TMDB, OMDb and Streaming Availability clients |
 | `src/nido/ranking.py` | Deterministic filter and ranking |
 | `src/nido/agent/` | ADK agent, tools, model fallback, model call budget |
 | `src/nido/server.py` | Web API: profile, search, chat, watchlist, marks, family |
