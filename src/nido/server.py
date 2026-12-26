@@ -26,7 +26,9 @@ uid, so data saved before families existed stays put), and an invite link moves 
 Search and chat count against daily quotas per family (NIDO_MAX_SEARCHES_PER_DAY,
 NIDO_MAX_CHAT_TURNS_PER_DAY), kept in the store so restarts do not reset them; past the quota they
 answer 429, and below it they report `quota` ({used, limit}). A family whose owner is on
-NIDO_ALLOWED_EMAILS has no limit (limit null) and still sees what it used.
+NIDO_ALLOWED_EMAILS has no limit (limit null) and still sees what it used. All other families
+together also share a daily cap per kind (NIDO_GLOBAL_*_PER_DAY), and each person a pace per minute
+(NIDO_MAX_REQUESTS_PER_MINUTE); those 429s carry Retry-After, the family's own do not.
 
 Today's picks (/api/daily) are one movie search and one series search with the profile's
 defaults (movies from 40 minutes, unless the default length asks for shorts), built at most every
@@ -34,8 +36,10 @@ defaults (movies from 40 minutes, unless the default length asks for shorts), bu
 Time renews them, and so does a change in the children's ages (picks made for an older child must
 not wait); other profile edits wait for the next build, so the picks change at a natural pace. As
 they are built that rarely, they are free: they count against neither the search quota nor the
-usage the family sees. Marks never rebuild them: banned and seen titles are dropped when the picks
-are served, and each build picks a different handful of the shortlist.
+usage the family sees. NIDO_MAX_DAILY_BUILDS_PER_DAY bounds the builds all the same; past it the
+page gets the newest picks made for a youngest child no older than today's, or none. Marks never
+rebuild them: banned and seen titles are dropped when the picks are served, and each build picks a
+different handful of the shortlist.
 
 Every chat turn is kept 30 days in the quality log (nido.asklog): the question, who it was for
 without names, the tool calls, the reply and its cards, time and models, and what the family did
@@ -116,7 +120,7 @@ from nido.models import (
     WatchlistItem,
 )
 from nido.ranking import SHORTLIST_SIZE
-from nido.store import Store, build_store
+from nido.store import ALL_FAMILIES, Cached, Store, build_store
 
 log = logging.getLogger(__name__)
 
@@ -129,6 +133,8 @@ CHAT_TURN_SECONDS = 50.0
 DAILY_SIZE = 12
 DAILY_YEARS = 5
 DAILY_TTL = timedelta(hours=12)
+# Older picks stay this long, to show when no more builds are left today.
+DAILY_KEEP = timedelta(days=2)
 DAILY_KINDS = (MediaType.MOVIE, MediaType.TV)
 # Movies run from 40 minutes; anything shorter is a Short (the same line Find's type switch draws).
 SHORT_MAX_MIN = 40
@@ -706,7 +712,17 @@ def create_app(
         "search": settings.max_searches_per_day,
         "related": settings.max_related_per_day,
         "details": settings.max_details_per_day,
+        "daily": settings.max_daily_builds_per_day,
     }
+    global_limits = {
+        "chat": settings.global_chat_turns_per_day,
+        "search": settings.global_searches_per_day,
+        "related": settings.global_related_per_day,
+        "details": settings.global_details_per_day,
+        "daily": settings.global_daily_builds_per_day,
+    }
+    # Requests per user in the current minute; one instance serves everyone, so memory is enough.
+    pace: dict[str, Any] = {"minute": None, "counts": {}}
     # Per chat session: every title the tools returned, by key, so later answers get cards.
     session_titles: OrderedDict[tuple[str, str], dict[str, dict[str, Any]]] = OrderedDict()
     # Per family tag: its last answer (log id, time, card keys), so saves and marks on those cards
@@ -730,6 +746,17 @@ def create_app(
         return request_locale(x_nido_locale)
 
     PageLocale = Annotated[str, Depends(page_locale)]
+
+    async def steady_pace(user: CurrentUser, locale: PageLocale) -> None:
+        if user.allowed:
+            return
+        minute = datetime.now(UTC).replace(second=0, microsecond=0)
+        if pace["minute"] != minute:
+            pace.update(minute=minute, counts={})
+        used = pace["counts"].get(user.uid, 0)
+        if used >= settings.max_requests_per_minute:
+            raise HTTPException(429, message("too_fast", locale), headers={"Retry-After": "60"})
+        pace["counts"][user.uid] = used + 1
 
     async def current_member(user: CurrentUser) -> Member:
         member = await store.get_member(user.uid)
@@ -842,16 +869,58 @@ def create_app(
         await store.put_profile(family, profile)
         return {"profile": profile.model_dump(mode="json")}
 
-    async def take_quota(family: str, kind: str, locale: str) -> dict[str, int | None]:
-        """Counts one request against the family's daily quota: {used today, limit or None}."""
+    async def spend(
+        family: str, kind: str
+    ) -> tuple[Literal["family", "everyone"] | None, dict[str, int | None]]:
+        """Counts one request against the family's daily quota and then the cap all families
+        share: which of them refused it, if any, and the family's {used today, limit or None}."""
         # The family id is its owner's uid; owners on NIDO_ALLOWED_EMAILS have no limit.
         owner = await store.get_member(family)
         unlimited = bool(owner and owner.email and owner.email.lower() in settings.allowed_emails)
         limit = None if unlimited else limits[kind]
-        used = await store.take_quota(family, kind, datetime.now(UTC).date(), limit)
+        today = datetime.now(UTC).date()
+        used = await store.take_quota(family, kind, today, limit)
+        quota = {"used": used, "limit": limit}
         if used is None:
-            raise HTTPException(429, message(f"over_limit_{kind}", locale, limit=limit))
-        return {"used": used, "limit": limit}
+            return "family", quota
+        # The family first: requests past its own quota must not eat into everyone's.
+        if not unlimited and (
+            await store.take_quota(ALL_FAMILIES, kind, today, global_limits[kind]) is None
+        ):
+            return "everyone", quota
+        return None, quota
+
+    async def take_quota(family: str, kind: str, locale: str) -> dict[str, int | None]:
+        """`spend`, answering 429 when it is refused."""
+        refused, quota = await spend(family, kind)
+        if refused == "family":
+            raise HTTPException(429, message(f"over_limit_{kind}", locale, limit=quota["limit"]))
+        if refused == "everyone":
+            now = datetime.now(UTC)
+            midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+            raise HTTPException(
+                429,
+                message("over_limit_everyone", locale),
+                headers={"Retry-After": str(int((midnight - now).total_seconds()) + 1)},
+            )
+        return quota
+
+    async def remember_picks(family: str, profile: FamilyProfile, locale: str, key: str) -> None:
+        """Notes the cache key of the family's newest picks for this youngest age, newest last."""
+        index = f"daily2:{family}:recent:{locale}"
+        hit = await store.cache_get(index, DAILY_KEEP)
+        youngest = str(profile.youngest)
+        recent = {age: k for age, k in (hit.data if hit else {}).items() if age != youngest}
+        await store.cache_put(index, {**recent, youngest: key}, DAILY_KEEP)
+
+    async def safe_picks(family: str, profile: FamilyProfile, locale: str) -> Cached | None:
+        """The newest picks still kept that suit the family's ages now. Every age rule goes by the
+        youngest child, so picks made for a youngest of the same age or below are safe."""
+        hit = await store.cache_get(f"daily2:{family}:recent:{locale}", DAILY_KEEP)
+        for age, key in reversed((hit.data if hit else {}).items()):
+            if int(age) <= profile.youngest and (picks := await store.cache_get(key, DAILY_KEEP)):
+                return picks
+        return None
 
     async def require_profile(family: str) -> FamilyProfile:
         profile = await store.get_profile(family)
@@ -861,13 +930,16 @@ def create_app(
 
     @app.get("/api/daily")
     async def daily(family: Family, locale: PageLocale) -> dict[str, Any]:
-        """Today's picks for the whole family, built at most every 12 hours and free."""
+        """Today's picks for the whole family, built at most every 12 hours and free. Out of
+        builds, the newest picks that suit the children's ages, or no picks at all."""
         profile = await require_profile(family)
         today = datetime.now(UTC).date()
         key = daily_key(family, profile, locale)
         marks = await store.list_marks(family)
         hidden = hidden_keys(marks, profile)
         hit = await store.cache_get(key, DAILY_TTL)
+        if hit is None and (await spend(family, "daily"))[0]:
+            hit = await safe_picks(family, profile, locale) or Cached({}, datetime.now(UTC))
         if hit is not None:
             built, built_at = hit.data, hit.retrieved_at
         else:
@@ -885,7 +957,8 @@ def create_app(
                     for kind, output in zip(DAILY_KINDS, found, strict=True)
                 },
             }
-            built_at = await store.cache_put(key, built, DAILY_TTL)
+            built_at = await store.cache_put(key, built, DAILY_KEEP)
+            await remember_picks(family, profile, locale, key)
         seen = {m.title.key for m in marks if m.seen}
         picks = daily_picks(built, family=family, built_at=built_at, skip={*hidden, *seen})
         output = with_marks(
@@ -903,7 +976,7 @@ def create_app(
             "day": today.isoformat(),
         }
 
-    @app.post("/api/search")
+    @app.post("/api/search", dependencies=[Depends(steady_pace)])
     async def search(request: SearchRequest, family: Family, locale: PageLocale) -> dict[str, Any]:
         profile = await require_profile(family)
         watching_ages(profile, request.watching)  # 422 before it counts against the quota
@@ -912,7 +985,7 @@ def create_app(
         found = with_marks(await find(profile, request, marks, locale), marks, profile) or {}
         return {**(localize_output(found, locale) or {}), "quota": quota}
 
-    @app.post("/api/chat")
+    @app.post("/api/chat", dependencies=[Depends(steady_pace)])
     async def chat(
         request: ChatRequest, user: CurrentUser, family: Family, locale: PageLocale
     ) -> dict[str, Any]:
@@ -1244,7 +1317,7 @@ def create_app(
         _, marks = await settle_lists(family)
         return {"items": [present_mark(m, profile) for m in marks]}
 
-    @app.get("/api/titles/{media_type}/{tmdb_id}")
+    @app.get("/api/titles/{media_type}/{tmdb_id}", dependencies=[Depends(steady_pace)])
     async def title_details(
         media_type: MediaType,
         tmdb_id: int,
@@ -1283,7 +1356,7 @@ def create_app(
         output = localize_output(with_marks({"results": [result]}, marks, profile), locale) or {}
         return {"result": output["results"][0]}
 
-    @app.get("/api/titles/{media_type}/{tmdb_id}/languages")
+    @app.get("/api/titles/{media_type}/{tmdb_id}/languages", dependencies=[Depends(steady_pace)])
     async def title_languages(
         media_type: MediaType, tmdb_id: int, family: Family
     ) -> dict[str, Any]:
@@ -1301,7 +1374,9 @@ def create_app(
 
         return await languages.lookup(media_type.value, tmdb_id, profile.regions, spend)
 
-    @app.get("/api/titles/{media_type}/{tmdb_id}/related/{kind}")
+    @app.get(
+        "/api/titles/{media_type}/{tmdb_id}/related/{kind}", dependencies=[Depends(steady_pace)]
+    )
     async def related_titles(
         media_type: MediaType,
         tmdb_id: int,
