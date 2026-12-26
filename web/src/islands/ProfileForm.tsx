@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { fmt, genreLabel, t } from "../i18n";
+import { fmt, genreLabel, intlLocale, t } from "../i18n";
 import {
   ADULT_AGE,
   ageLabel,
@@ -13,6 +13,7 @@ import {
   scoreTick,
   SHORT_MAX_MIN,
 } from "../logic/format";
+import { languageName, PREFERABLE_LANGUAGES } from "../logic/languages";
 import { profileLength, profileScore } from "../logic/quick";
 import type { AppConfig, Profile } from "../logic/types";
 import Icon from "./Icon";
@@ -102,6 +103,105 @@ function ChildRow({ child, index, onChange, onRemove }: StepperProps) {
   );
 }
 
+// The most preferred languages a family keeps for audio, and as many for subtitles.
+const MAX_LANGUAGES = 4;
+
+/** An ordered list of preferred languages: the number shows the rank, arrows move one up or
+ * down, and a menu adds another until there are four. */
+function LanguageOrder({
+  id,
+  label,
+  codes,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  codes: string[];
+  onChange: (codes: string[]) => void;
+}) {
+  const page = intlLocale();
+  const name = (code: string) => languageName(code, page);
+  const move = (from: number, to: number) => {
+    const next = [...codes];
+    [next[from], next[to]] = [next[to], next[from]];
+    onChange(next);
+  };
+  const options = PREFERABLE_LANGUAGES.filter((c) => !codes.includes(c))
+    .map((code) => ({ code, name: name(code) }))
+    .sort((a, b) => a.name.localeCompare(b.name, page));
+  return (
+    <div class="lang-order" role="group" aria-labelledby={`${id}-label`}>
+      <span class="lang-order-label" id={`${id}-label`}>
+        {label}
+      </span>
+      {codes.length > 0 ? (
+        <ol class="lang-order-list">
+          {codes.map((code, i) => {
+            const language = name(code);
+            return (
+              <li key={code}>
+                <span class="lang-rank" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span class="lang-order-name">{language}</span>
+                <button
+                  type="button"
+                  class="stepper-btn"
+                  aria-label={fmt(t.profile.moveLanguageUp, { language })}
+                  disabled={i === 0}
+                  onClick={() => move(i, i - 1)}
+                >
+                  <Icon name="chevron-up" />
+                </button>
+                <button
+                  type="button"
+                  class="stepper-btn"
+                  aria-label={fmt(t.profile.moveLanguageDown, { language })}
+                  disabled={i === codes.length - 1}
+                  onClick={() => move(i, i + 1)}
+                >
+                  <Icon name="chevron-down" />
+                </button>
+                <button
+                  type="button"
+                  class="child-remove"
+                  aria-label={fmt(t.profile.removeLanguage, { language })}
+                  onClick={() => onChange(codes.filter((c) => c !== code))}
+                >
+                  <Icon name="x" />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <small class="muted">{t.profile.noLanguages}</small>
+      )}
+      {codes.length < MAX_LANGUAGES ? (
+        <select
+          class="lang-add"
+          aria-label={`${label}: ${t.profile.addLanguage}`}
+          value=""
+          onChange={(e) => {
+            const code = e.currentTarget.value;
+            e.currentTarget.value = "";
+            if (code) onChange([...codes, code]);
+          }}
+        >
+          <option value="">{t.profile.addLanguage}</option>
+          {options.map((o) => (
+            <option key={o.code} value={o.code}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <small class="muted">{t.profile.languagesFull}</small>
+      )}
+    </div>
+  );
+}
+
 export default function ProfileForm({ config, initial, firstRun, onSave }: Props) {
   const [children, setChildren] = useState<Child[]>(() => childrenOf(initial));
   const [regions, setRegions] = useState(initial.regions.join(", "));
@@ -111,6 +211,9 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
   // Saved as slider stops; an older profile's in-between value lands on the nearest one.
   const [runtime, setRuntime] = useState(profileLength(initial.max_runtime_min));
   const [minImdb, setMinImdb] = useState(profileScore(initial.min_imdb_rating));
+  const [audioLanguages, setAudioLanguages] = useState(initial.audio_languages ?? []);
+  const [subtitleLanguages, setSubtitleLanguages] = useState(initial.subtitle_languages ?? []);
+  const [languagesInfo, setLanguagesInfo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -133,6 +236,8 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
         max_runtime_min: runtime,
         // The lowest stop is "Any": no minimum.
         min_imdb_rating: minImdb > SCORE_STOPS[0] ? minImdb : null,
+        audio_languages: audioLanguages,
+        subtitle_languages: subtitleLanguages,
       });
       setSaved(true);
     } catch (err) {
@@ -198,6 +303,41 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
         <input value={regions} onInput={(e) => setRegions(e.currentTarget.value)} placeholder="SE" />
         <small class="muted">{t.profile.regionsHint}</small>
       </label>
+
+      <fieldset class="field lang-prefs">
+        <legend>
+          {t.profile.languages}
+          <button
+            type="button"
+            class="info-btn"
+            aria-label={t.profile.languagesInfo}
+            aria-expanded={languagesInfo}
+            aria-controls="languages-info"
+            onClick={() => setLanguagesInfo(!languagesInfo)}
+          >
+            <Icon name="info" />
+          </button>
+        </legend>
+        {languagesInfo && (
+          <small class="muted" id="languages-info">
+            {t.profile.languagesHint}
+          </small>
+        )}
+        <div class="lang-prefs-grid">
+          <LanguageOrder
+            id="audio-languages"
+            label={t.profile.audioLanguages}
+            codes={audioLanguages}
+            onChange={setAudioLanguages}
+          />
+          <LanguageOrder
+            id="subtitle-languages"
+            label={t.profile.subtitleLanguages}
+            codes={subtitleLanguages}
+            onChange={setSubtitleLanguages}
+          />
+        </div>
+      </fieldset>
 
       <fieldset class="field">
         <legend>{t.profile.avoid}</legend>

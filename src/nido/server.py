@@ -137,6 +137,9 @@ INVITE_TTL = timedelta(days=7)
 MAX_FAMILY_MEMBERS = 8
 MAX_CHILDREN = 10
 MAX_NICKNAME_CHARS = 24
+# Preferred audio and subtitle languages: at most this many each, as language codes ("es", "sv").
+MAX_PREFERRED_LANGUAGES = 4
+LANGUAGE_CODE = re.compile(r"^[a-z]{2,3}$")
 # Genre names reach the model's instructions (the family profile, the page's filters), so only
 # what a genre name looks like gets through, and only so many: a profile once took 200,000
 # characters of "genre" that went to the model with every question.
@@ -321,6 +324,12 @@ def normalize_profile(profile: FamilyProfile) -> FamilyProfile:
         raise HTTPException(422, "min_imdb_rating must be between 0 and 10")
     names = [" ".join(n.split())[:MAX_NICKNAME_CHARS] for n in profile.children_names]
     names = (names + [""] * len(profile.children_ages))[: len(profile.children_ages)]
+    for name in ("audio_languages", "subtitle_languages"):
+        codes = getattr(profile, name)
+        if len(codes) > MAX_PREFERRED_LANGUAGES:
+            raise HTTPException(422, f"{name} has at most {MAX_PREFERRED_LANGUAGES} languages")
+        if any(not LANGUAGE_CODE.match(c) for c in codes):
+            raise HTTPException(422, f"{name} must be language codes, e.g. es")
     return profile.model_copy(
         update={
             "children_names": names if any(names) else [],
@@ -328,6 +337,8 @@ def normalize_profile(profile: FamilyProfile) -> FamilyProfile:
             "services": [s for s in dict.fromkeys(profile.services) if s in SERVICES_BY_KEY],
             "preferred_genres": clean_genres(profile.preferred_genres),
             "mood": " ".join((profile.mood or "").split())[:MAX_MOOD_CHARS] or None,
+            "audio_languages": list(dict.fromkeys(profile.audio_languages)),
+            "subtitle_languages": list(dict.fromkeys(profile.subtitle_languages)),
         }
     )
 

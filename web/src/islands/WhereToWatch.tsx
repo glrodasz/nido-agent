@@ -1,16 +1,18 @@
-import { useEffect, useState } from "preact/hooks";
+import { Fragment } from "preact";
+import { useContext, useEffect, useState } from "preact/hooks";
 import { fmt, intlLocale, t } from "../i18n";
 import { api } from "../logic/api";
 import { accessLabel, isIncluded, verifiedAgo } from "../logic/format";
-import { languageNames, languagesFor } from "../logic/languages";
+import { languagesFor, splitPreferred } from "../logic/languages";
 import type { Offer, TitleLanguages, TitleResult } from "../logic/types";
+import { LanguagePrefsContext } from "./FamilyTitles";
 import Spinner from "./Spinner";
 
 // Per page load: a title opened twice asks once, and a server without a key is asked once.
 const loaded = new Map<string, TitleLanguages>();
 let disabled = false;
 
-// How many languages a list shows before "+N".
+// How many languages a list shows before "+N" when the service has none the family prefers.
 const SHOWN = 4;
 
 /** The Details tab's "Where to watch": every offer, and under each the service's audio and
@@ -96,36 +98,55 @@ export default function WhereToWatch({
 }
 
 function OfferLanguages({ offer, data }: { offer: Offer; data: TitleLanguages | null }) {
+  const prefs = useContext(LanguagePrefsContext);
   const found = languagesFor(offer, data);
   if (!found || (found.audios.length === 0 && found.subtitles.length === 0)) return null;
   const page = intlLocale();
   return (
     <dl class="offer-languages">
       {found.audios.length > 0 && (
-        <LanguageList label={t.card.audio} names={languageNames(found.audios, page, offer.region)} />
+        <LanguageList
+          label={t.card.audio}
+          {...splitPreferred(found.audios, prefs.audio, page, offer.region)}
+        />
       )}
       {found.subtitles.length > 0 && (
         <LanguageList
           label={t.card.subtitles}
-          names={languageNames(found.subtitles, page, offer.region)}
+          {...splitPreferred(found.subtitles, prefs.subtitles, page, offer.region)}
         />
       )}
     </dl>
   );
 }
 
-function LanguageList({ label, names }: { label: string; names: string[] }) {
+/** With any of the family's preferred languages: only those, highlighted, then "+N" for the
+ * rest. With none: the first four, then "+N". */
+function LanguageList({ label, preferred, rest }: { label: string; preferred: string[]; rest: string[] }) {
   const [all, setAll] = useState(false);
-  const hidden = names.length - SHOWN;
-  const shown = all || hidden <= 0 ? names : names.slice(0, SHOWN);
+  const plain = all ? rest : preferred.length > 0 ? [] : rest.slice(0, SHOWN);
+  const hidden = rest.length - plain.length;
+  const items = [
+    ...preferred.map((name) => (
+      <mark key={name} class="lang-preferred">
+        {name}
+      </mark>
+    )),
+    ...plain.map((name) => <span key={name}>{name}</span>),
+  ];
   return (
     <div>
       <dt>{label}</dt>
       <dd>
-        {shown.join(", ")}
-        {!all && hidden > 0 && (
+        {items.map((item, i) => (
+          <Fragment key={i}>
+            {i > 0 && ", "}
+            {item}
+          </Fragment>
+        ))}
+        {hidden > 0 && (
           <>
-            {" "}
+            {items.length > 0 && " "}
             <button
               type="button"
               class="link link-quiet"

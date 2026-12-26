@@ -212,6 +212,10 @@ class FamilyProfile(BaseModel):
     min_runtime_min: int | None = None
     mood: str | None = None
     min_imdb_rating: float | None = None
+    # Languages the family prefers, most wanted first (two-letter codes such as "es"): a card's
+    # Details highlights them among each service's audio and subtitles. Never sent to the model.
+    audio_languages: list[str] = Field(default_factory=list)
+    subtitle_languages: list[str] = Field(default_factory=list)
 
     @property
     def youngest(self) -> int:
