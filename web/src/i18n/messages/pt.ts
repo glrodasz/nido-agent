@@ -283,6 +283,7 @@ const pt: Messages = {
     languagesOverLimit: "Áudio e legendas voltam amanhã: as consultas de hoje acabaram.",
     languagesUnavailable: "Não foi possível carregar áudio e legendas agora.",
     moreLanguages: "+{n}",
+    languageVariants: "Versões de {language} neste serviço",
     moreLanguagesLabel: "Mostrar mais {n} idiomas",
     whyHere: "Por que aparece",
     guidance: "Guia para os pais",

@@ -282,6 +282,7 @@ const en = {
     languagesOverLimit: "Audio and subtitles are back tomorrow: today's lookups are used up.",
     languagesUnavailable: "Couldn't load audio and subtitles right now.",
     moreLanguages: "+{n}",
+    languageVariants: "Versions of {language} on this service",
     moreLanguagesLabel: "Show {n} more languages",
     whyHere: "Why it is here",
     guidance: "Parental guidance",

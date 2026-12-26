@@ -1,11 +1,12 @@
 import { Fragment } from "preact";
-import { useContext, useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useId, useState } from "preact/hooks";
 import { fmt, intlLocale, t } from "../i18n";
 import { api } from "../logic/api";
 import { accessLabel, isIncluded, verifiedAgo } from "../logic/format";
-import { languagesFor, splitPreferred } from "../logic/languages";
+import { languagesFor, splitPreferred, type PreferredLanguage } from "../logic/languages";
 import type { Offer, TitleLanguages, TitleResult } from "../logic/types";
 import { LanguagePrefsContext } from "./FamilyTitles";
+import Icon from "./Icon";
 import Spinner from "./Spinner";
 
 // Per page load: a title opened twice asks once, and a server without a key is asked once.
@@ -122,15 +123,24 @@ function OfferLanguages({ offer, data }: { offer: Offer; data: TitleLanguages | 
 
 /** With any of the family's preferred languages: only those, highlighted, then "+N" for the
  * rest. With none: the first four, then "+N". */
-function LanguageList({ label, preferred, rest }: { label: string; preferred: string[]; rest: string[] }) {
+function LanguageList({
+  label,
+  preferred,
+  rest,
+}: {
+  label: string;
+  preferred: PreferredLanguage[];
+  rest: string[];
+}) {
   const [all, setAll] = useState(false);
   const plain = all ? rest : preferred.length > 0 ? [] : rest.slice(0, SHOWN);
   const hidden = rest.length - plain.length;
   const items = [
-    ...preferred.map((name) => (
-      <mark key={name} class="lang-preferred">
-        {name}
-      </mark>
+    ...preferred.map((p) => (
+      <span key={p.name} class="lang-preferred-wrap">
+        <mark class="lang-preferred">{p.name}</mark>
+        {p.variants.length > 0 && <VariantsInfo language={p.name} variants={p.variants} />}
+      </span>
     )),
     ...plain.map((name) => <span key={name}>{name}</span>),
   ];
@@ -159,5 +169,34 @@ function LanguageList({ label, preferred, rest }: { label: string; preferred: st
         )}
       </dd>
     </div>
+  );
+}
+
+/** The versions a service has of a preferred language ("Español Latinoamericano"), in a
+ * bubble beside its highlight: on hover, focus or press. */
+function VariantsInfo({ language, variants }: { language: string; variants: string[] }) {
+  const [open, setOpen] = useState(false);
+  const id = `variants-${useId()}`;
+  return (
+    <span class="info-tip info-tip-inline">
+      <button
+        type="button"
+        class="info-btn info-btn-small"
+        aria-label={fmt(t.card.languageVariants, { language })}
+        aria-expanded={open}
+        aria-describedby={id}
+        onClick={() => setOpen(!open)}
+        onBlur={() => setOpen(false)}
+      >
+        <Icon name="info" />
+      </button>
+      <span class={open ? "info-bubble info-bubble-open" : "info-bubble"} id={id} role="tooltip">
+        {variants.map((v) => (
+          <span key={v} class="info-bubble-line">
+            {v}
+          </span>
+        ))}
+      </span>
+    </span>
   );
 }

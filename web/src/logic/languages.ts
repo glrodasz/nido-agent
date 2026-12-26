@@ -151,21 +151,32 @@ export function languageNames(codes: string[], pageLocale: string, region: strin
   return named(codes, pageLocale, region).map((n) => n.name);
 }
 
-/** A service's languages split for the card: the family's preferred ones it has, in the
- * family's order, and the rest in `languageNames` order. */
+export interface PreferredLanguage {
+  // The language as the family picked it ("Español").
+  name: string;
+  // The versions this service has under another name ("Español Latinoamericano"); empty when
+  // it only has the plain language.
+  variants: string[];
+}
+
+/** A service's languages split for the card: the family's preferred ones it has, one per
+ * preferred language in the family's order with its regional versions grouped under it, and
+ * the rest in `languageNames` order. */
 export function splitPreferred(
   codes: string[],
   preferred: string[],
   pageLocale: string,
   region: string,
-): { preferred: string[]; rest: string[] } {
+): { preferred: PreferredLanguage[]; rest: string[] } {
   const all = named(codes, pageLocale, region);
-  const order = preferred.map(languageKey);
-  const wanted = all
-    .filter((n) => order.includes(n.key))
-    .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  const order = [...new Set(preferred.map(languageKey))];
   return {
-    preferred: wanted.map((n) => n.name),
+    preferred: order.flatMap((key) => {
+      const found = all.filter((n) => n.key === key);
+      if (found.length === 0) return [];
+      const name = languageName(key, pageLocale);
+      return [{ name, variants: found.map((n) => n.name).filter((n) => n !== name) }];
+    }),
     rest: all.filter((n) => !order.includes(n.key)).map((n) => n.name),
   };
 }
