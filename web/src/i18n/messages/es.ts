@@ -283,6 +283,7 @@ const es: Messages = {
     languagesOverLimit: "El audio y los subtítulos vuelven mañana: se acabaron las consultas de hoy.",
     languagesUnavailable: "No pudimos cargar el audio y los subtítulos ahora.",
     moreLanguages: "+{n}",
+    languageVariants: "Versiones de {language} en este servicio",
     moreLanguagesLabel: "Mostrar {n} idiomas más",
     whyHere: "Por qué aparece",
     guidance: "Guía para padres",

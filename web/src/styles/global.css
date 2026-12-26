@@ -4493,6 +4493,32 @@ button.related-open:hover:not(:disabled) .related-poster {
   transition: opacity 0.12s;
 }
 
+/* Beside a highlighted language in a card: the bubble opens under the icon itself. */
+.info-tip-inline {
+  position: relative;
+  vertical-align: middle;
+}
+
+.lang-preferred-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.info-btn-small {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.info-btn-small svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.info-bubble-line {
+  display: block;
+}
+
 .info-tip:hover .info-bubble,
 .info-btn:focus-visible + .info-bubble,
 .info-bubble-open {

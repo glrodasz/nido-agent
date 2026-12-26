@@ -57,19 +57,26 @@ describe("languageNames", () => {
 describe("splitPreferred", () => {
   it("keeps the family's order and leaves the rest in display order", () => {
     expect(splitPreferred(["eng", "swe", "spa", "dan"], ["sv", "es"], "es", "SE")).toEqual({
-      preferred: ["Sueco", "Español"],
+      preferred: [
+        { name: "Sueco", variants: [] },
+        { name: "Español", variants: [] },
+      ],
       rest: ["Inglés", "Danés"],
     });
   });
 
-  it("matches every regional version of a preferred language", () => {
+  it("groups every regional version under the preferred language", () => {
     const { preferred, rest } = splitPreferred(["spa-419", "spa-ESP", "eng"], ["es"], "en", "SE");
-    expect(preferred).toEqual(["European Spanish", "Latin American Spanish"]);
+    expect(preferred).toEqual([
+      { name: "Spanish", variants: ["European Spanish", "Latin American Spanish"] },
+    ]);
     expect(rest).toEqual(["English"]);
   });
 
   it("treats every Norwegian code as Norwegian", () => {
-    expect(splitPreferred(["nob", "eng"], ["no"], "en", "NO").preferred).toEqual(["Norwegian Bokmål"]);
+    expect(splitPreferred(["nob", "eng"], ["no"], "en", "NO").preferred).toEqual([
+      { name: "Norwegian", variants: ["Norwegian Bokmål"] },
+    ]);
   });
 
   it("returns nothing preferred when the service has none of them", () => {
