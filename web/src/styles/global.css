@@ -4437,7 +4437,9 @@ button.related-open:hover:not(:disabled) .related-poster {
 }
 
 /* Family → Preferred languages: two ordered lists (audio, subtitles), rank first. */
+/* The info bubble opens under the whole legend, from its left edge, so it fits on phones. */
 .lang-prefs > legend {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -4464,6 +4466,38 @@ button.related-open:hover:not(:disabled) .related-poster {
 .info-btn svg {
   width: 1rem;
   height: 1rem;
+}
+
+/* An info icon's note: a small bubble on hover, focus or press, never text on the page. */
+.info-tip {
+  display: inline-flex;
+}
+
+.info-bubble {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: min(18rem, 80vw);
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: var(--band);
+  color: var(--band-text);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.4;
+  box-shadow: var(--shadow);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.info-tip:hover .info-bubble,
+.info-btn:focus-visible + .info-bubble,
+.info-bubble-open {
+  visibility: visible;
+  opacity: 1;
 }
 
 .lang-prefs-grid {
@@ -4517,7 +4551,6 @@ button.related-open:hover:not(:disabled) .related-poster {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-transform: capitalize;
 }
 
 .lang-add {

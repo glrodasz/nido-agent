@@ -74,6 +74,21 @@ function baseLanguage(code: string): string {
 // Norwegian comes as "nor", "nob" or "nno"; a family that prefers Norwegian wants any of them.
 const SAME_LANGUAGE: Record<string, string> = { nb: "no", nn: "no" };
 
+// Small linking words that stay lowercase in a title-cased name ("Español de España").
+const LOWER_WORDS = new Set(["de", "del", "do", "da", "dos", "das", "of", "and", "y", "e"]);
+
+/** Every word capitalised, in the page's language, except small linking words. */
+export function titleCase(name: string, pageLocale: string): string {
+  return name
+    .split(" ")
+    .map((word, i) =>
+      i > 0 && LOWER_WORDS.has(word)
+        ? word
+        : word.replace(/\p{L}/u, (c) => c.toLocaleUpperCase(pageLocale)),
+    )
+    .join(" ");
+}
+
 /** The two-letter code a preference is saved as: "spa-419" and "es" both give "es". */
 export function languageKey(code: string): string {
   const base = baseLanguage(code).toLowerCase();
@@ -89,7 +104,7 @@ export const PREFERABLE_LANGUAGES = [
 /** A language's name in the page's language ("es" -> "español"). */
 export function languageName(code: string, pageLocale: string): string {
   try {
-    return new Intl.DisplayNames([pageLocale], { type: "language" }).of(tag(code)) ?? code;
+    return titleCase(new Intl.DisplayNames([pageLocale], { type: "language" }).of(tag(code)) ?? code, pageLocale);
   } catch {
     return code;
   }
@@ -117,7 +132,7 @@ function named(codes: string[], pageLocale: string, region: string): Named[] {
   for (const code of codes) {
     let name: string;
     try {
-      name = names.of(tag(code)) ?? code;
+      name = titleCase(names.of(tag(code)) ?? code, pageLocale);
     } catch {
       name = code;
     }

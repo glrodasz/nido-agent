@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { languageNames, languagesFor, splitPreferred } from "./languages";
+import { languageNames, languagesFor, splitPreferred, titleCase } from "./languages";
 import type { Offer, TitleLanguages } from "./types";
 
 const offer = (provider: string, service: string | null, region = "SE"): Offer => ({
@@ -38,10 +38,10 @@ describe("languagesFor", () => {
 describe("languageNames", () => {
   it("names ISO 639-2 codes in the page language, its own and English first", () => {
     expect(languageNames(["swe", "eng", "jpn", "spa"], "es", "SE")).toEqual([
-      "español",
-      "inglés",
-      "sueco",
-      "japonés",
+      "Español",
+      "Inglés",
+      "Sueco",
+      "Japonés",
     ]);
     expect(languageNames(["fre", "eng", "swe"], "en", "SE")).toEqual(["English", "Swedish", "French"]);
   });
@@ -57,8 +57,8 @@ describe("languageNames", () => {
 describe("splitPreferred", () => {
   it("keeps the family's order and leaves the rest in display order", () => {
     expect(splitPreferred(["eng", "swe", "spa", "dan"], ["sv", "es"], "es", "SE")).toEqual({
-      preferred: ["sueco", "español"],
-      rest: ["inglés", "danés"],
+      preferred: ["Sueco", "Español"],
+      rest: ["Inglés", "Danés"],
     });
   });
 
@@ -75,7 +75,15 @@ describe("splitPreferred", () => {
   it("returns nothing preferred when the service has none of them", () => {
     expect(splitPreferred(["dan", "fin"], ["sv"], "es", "SE")).toEqual({
       preferred: [],
-      rest: ["danés", "finés"],
+      rest: ["Danés", "Finés"],
     });
+  });
+});
+
+describe("titleCase", () => {
+  it("capitalises every word but small linking words", () => {
+    expect(titleCase("español latinoamericano", "es")).toBe("Español Latinoamericano");
+    expect(titleCase("español de España", "es")).toBe("Español de España");
+    expect(titleCase("Norwegian Bokmål", "en")).toBe("Norwegian Bokmål");
   });
 });

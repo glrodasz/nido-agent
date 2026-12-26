@@ -307,22 +307,27 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
       <fieldset class="field lang-prefs">
         <legend>
           {t.profile.languages}
-          <button
-            type="button"
-            class="info-btn"
-            aria-label={t.profile.languagesInfo}
-            aria-expanded={languagesInfo}
-            aria-controls="languages-info"
-            onClick={() => setLanguagesInfo(!languagesInfo)}
-          >
-            <Icon name="info" />
-          </button>
+          <span class="info-tip">
+            <button
+              type="button"
+              class="info-btn"
+              aria-label={t.profile.languagesInfo}
+              aria-expanded={languagesInfo}
+              aria-describedby="languages-info"
+              onClick={() => setLanguagesInfo(!languagesInfo)}
+              onBlur={() => setLanguagesInfo(false)}
+            >
+              <Icon name="info" />
+            </button>
+            <span
+              class={languagesInfo ? "info-bubble info-bubble-open" : "info-bubble"}
+              id="languages-info"
+              role="tooltip"
+            >
+              {t.profile.languagesHint}
+            </span>
+          </span>
         </legend>
-        {languagesInfo && (
-          <small class="muted" id="languages-info">
-            {t.profile.languagesHint}
-          </small>
-        )}
         <div class="lang-prefs-grid">
           <LanguageOrder
             id="audio-languages"
