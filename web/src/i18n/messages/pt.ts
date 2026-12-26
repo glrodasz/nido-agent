@@ -411,8 +411,9 @@ const pt: Messages = {
     lengthShorts: "{length} · Curtas",
     saving: "Salvando…",
     start: "Começar a buscar",
-    save: "Salvar perfil",
-    saved: "Salvo.",
+    saved: "Alterações salvas",
+    retry: "Tentar de novo",
+    autosaveHint: "As alterações são salvas sozinhas.",
   },
   pager: {
     label: "Páginas de {list}",
