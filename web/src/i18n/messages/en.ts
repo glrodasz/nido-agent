@@ -410,8 +410,9 @@ const en = {
     lengthShorts: "{length} · Shorts",
     saving: "Saving…",
     start: "Start finding",
-    save: "Save profile",
-    saved: "Saved.",
+    saved: "Changes saved",
+    retry: "Retry",
+    autosaveHint: "Changes save on their own.",
   },
   pager: {
     label: "Pages of {list}",

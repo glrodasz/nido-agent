@@ -558,6 +558,32 @@ input:not([type="checkbox"]) {
   gap: 1.5rem;
 }
 
+/* A saved profile saves itself: one quiet line says where the last change stands. */
+.autosave-status {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* While a change saves, just saved or failed, the line floats at the bottom of the screen. */
+.autosave-live {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 2;
+  justify-self: start;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+}
+
+.autosave-status > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .profile h2 {
   font-size: 1.5rem;
 }

@@ -130,10 +130,13 @@ export default function App() {
   }, [uid, reload]);
 
   async function saveProfile(next: Profile) {
+    const firstRun = profile === null;
+    const agesChanged = profile?.children_ages.join() !== next.children_ages.join();
     setProfile(await api.saveProfile(next));
-    // An age ban lifts once the youngest reaches its age, so the list depends on the profile.
-    setMarks(await api.marks());
-    setTab("find");
+    // An age ban lifts once the youngest reaches its age, so the list depends on the ages.
+    if (agesChanged) setMarks(await api.marks());
+    // The first save starts the family on Find; later ones save as the parent edits.
+    if (firstRun) setTab("find");
   }
 
   async function markTitle(

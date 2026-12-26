@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { fmt, genreLabel, intlLocale, t } from "../i18n";
 import {
   ADULT_AGE,
@@ -13,6 +13,7 @@ import {
   scoreTick,
   SHORT_MAX_MIN,
 } from "../logic/format";
+import { type AutosaveState, createAutosave } from "../logic/autosave";
 import { languageName, PREFERABLE_LANGUAGES } from "../logic/languages";
 import { profileLength, profileScore } from "../logic/quick";
 import type { AppConfig, Profile } from "../logic/types";
@@ -216,30 +217,91 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
   const [languagesInfo, setLanguagesInfo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState<AutosaveState>("idle");
+
+  /** The profile as the form shows it, or the reason it can't be saved yet. */
+  function draft(): Profile | string {
+    const parsedRegions = parseRegions(regions);
+    if (!parsedRegions) return t.profile.regionsInvalid;
+    if (services.length === 0) return t.profile.servicesMissing;
+    return {
+      children_ages: children.map((c) => c.age),
+      children_names: children.map((c) => c.name.trim()),
+      regions: parsedRegions,
+      services,
+      avoid_categories: avoid,
+      preferred_genres: genres,
+      max_runtime_min: runtime,
+      // The lowest stop is "Any": no minimum.
+      min_imdb_rating: minImdb > SCORE_STOPS[0] ? minImdb : null,
+      audio_languages: audioLanguages,
+      subtitle_languages: subtitleLanguages,
+    };
+  }
+
+  // A saved family's profile saves itself a moment after each change; the first run still
+  // ends with "Start finding", which also takes the family to Find.
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+  const autosave = useRef(
+    createAutosave<Profile>(
+      (profile) => onSaveRef.current(profile),
+      (state, err) => {
+        setStatus(state);
+        if (state === "failed") setError(err instanceof Error ? err.message : t.profile.saveFailed);
+        else if (state !== "pending") setError(null);
+      },
+    ),
+  ).current;
+  const current = draft();
+  const key = typeof current === "string" ? current : JSON.stringify(current);
+  const lastKey = useRef(key);
+
+  useEffect(() => {
+    if (firstRun || key === lastKey.current) return;
+    lastKey.current = key;
+    if (typeof current === "string") {
+      // Nothing saves while a field is wrong; say why once typing pauses, not mid-word.
+      autosave.cancel();
+      const id = setTimeout(() => setError(current), 700);
+      return () => clearTimeout(id);
+    }
+    setError(null);
+    autosave.schedule(current);
+  }, [key]);
+
+  // "Saved" floats for a moment, then the line settles back at the end of the form.
+  useEffect(() => {
+    if (status !== "saved") return;
+    const id = setTimeout(() => setStatus("idle"), 2500);
+    return () => clearTimeout(id);
+  }, [status]);
+
+  // Leaving the tab or the page saves what is still waiting, and warns if it can't finish.
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!autosave.busy()) return;
+      autosave.flush();
+      e.preventDefault();
+    };
+    const hide = () => document.visibilityState === "hidden" && autosave.flush();
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("visibilitychange", hide);
+      autosave.flush();
+    };
+  }, []);
 
   async function submit(e: Event) {
     e.preventDefault();
-    const parsedRegions = parseRegions(regions);
-    if (!parsedRegions) return setError(t.profile.regionsInvalid);
-    if (services.length === 0) return setError(t.profile.servicesMissing);
+    if (!firstRun) return autosave.flush();
+    if (typeof current === "string") return setError(current);
     setError(null);
     setSaving(true);
     try {
-      await onSave({
-        children_ages: children.map((c) => c.age),
-        children_names: children.map((c) => c.name.trim()),
-        regions: parsedRegions,
-        services,
-        avoid_categories: avoid,
-        preferred_genres: genres,
-        max_runtime_min: runtime,
-        // The lowest stop is "Any": no minimum.
-        min_imdb_rating: minImdb > SCORE_STOPS[0] ? minImdb : null,
-        audio_languages: audioLanguages,
-        subtitle_languages: subtitleLanguages,
-      });
-      setSaved(true);
+      await onSave(current);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.profile.saveFailed);
     } finally {
@@ -407,26 +469,59 @@ export default function ProfileForm({ config, initial, firstRun, onSave }: Props
         </div>
       </fieldset>
 
-      {error && (
-        <p class="error" role="alert">
-          {error}
-        </p>
-      )}
-      <div class="actions">
-        <button class="btn btn-primary" type="submit" disabled={saving} aria-busy={saving}>
-          {saving ? (
-            <>
+      {firstRun ? (
+        <>
+          {error && (
+            <p class="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div class="actions">
+            <button class="btn btn-primary" type="submit" disabled={saving} aria-busy={saving}>
+              {saving ? (
+                <>
+                  <Spinner />
+                  {t.profile.saving}
+                </>
+              ) : (
+                t.profile.start
+              )}
+            </button>
+          </div>
+        </>
+      ) : (
+        <p
+          class={error || status !== "idle" ? "autosave-status autosave-live" : "autosave-status"}
+          role="status"
+          aria-live="polite"
+        >
+          {error ? (
+            <span class="error">
+              {error}
+              {status === "failed" && (
+                <>
+                  {" "}
+                  <button type="button" class="link" onClick={() => autosave.retry()}>
+                    {t.profile.retry}
+                  </button>
+                </>
+              )}
+            </span>
+          ) : status === "pending" || status === "saving" ? (
+            <span class="muted">
               <Spinner />
               {t.profile.saving}
-            </>
-          ) : firstRun ? (
-            t.profile.start
+            </span>
+          ) : status === "saved" ? (
+            <span class="muted">
+              <Icon name="check" />
+              {t.profile.saved}
+            </span>
           ) : (
-            t.profile.save
+            <span class="muted">{t.profile.autosaveHint}</span>
           )}
-        </button>
-        {saved && !firstRun && <span class="muted">{t.profile.saved}</span>}
-      </div>
+        </p>
+      )}
     </form>
   );
 }

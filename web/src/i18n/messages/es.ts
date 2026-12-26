@@ -411,8 +411,9 @@ const es: Messages = {
     lengthShorts: "{length} · Cortos",
     saving: "Guardando…",
     start: "Empezar a buscar",
-    save: "Guardar perfil",
-    saved: "Guardado.",
+    saved: "Cambios guardados",
+    retry: "Reintentar",
+    autosaveHint: "Los cambios se guardan solos.",
   },
   pager: {
     label: "Páginas de {list}",
