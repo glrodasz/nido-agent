@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { languageNames, languagesFor } from "./languages";
+import { languageNames, languagesFor, splitPreferred } from "./languages";
 import type { Offer, TitleLanguages } from "./types";
 
 const offer = (provider: string, service: string | null, region = "SE"): Offer => ({
@@ -51,5 +51,31 @@ describe("languageNames", () => {
     expect(names).toContain("Latin American Spanish");
     expect(names).toContain("European Spanish");
     expect(names.filter((n) => n === "English")).toHaveLength(1);
+  });
+});
+
+describe("splitPreferred", () => {
+  it("keeps the family's order and leaves the rest in display order", () => {
+    expect(splitPreferred(["eng", "swe", "spa", "dan"], ["sv", "es"], "es", "SE")).toEqual({
+      preferred: ["sueco", "español"],
+      rest: ["inglés", "danés"],
+    });
+  });
+
+  it("matches every regional version of a preferred language", () => {
+    const { preferred, rest } = splitPreferred(["spa-419", "spa-ESP", "eng"], ["es"], "en", "SE");
+    expect(preferred).toEqual(["European Spanish", "Latin American Spanish"]);
+    expect(rest).toEqual(["English"]);
+  });
+
+  it("treats every Norwegian code as Norwegian", () => {
+    expect(splitPreferred(["nob", "eng"], ["no"], "en", "NO").preferred).toEqual(["Norwegian Bokmål"]);
+  });
+
+  it("returns nothing preferred when the service has none of them", () => {
+    expect(splitPreferred(["dan", "fin"], ["sv"], "es", "SE")).toEqual({
+      preferred: [],
+      rest: ["danés", "finés"],
+    });
   });
 });

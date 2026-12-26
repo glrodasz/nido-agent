@@ -393,6 +393,17 @@ const pt: Messages = {
     avoid: "Conteúdo a evitar",
     avoidHint:
       "Será usado quando as fontes de guias estiverem conectadas. Até lá, cada resultado leva ao Common Sense Media e ao guia para os pais do IMDb.",
+    languages: "Idiomas preferidos",
+    languagesInfo: "Sobre os idiomas preferidos",
+    languagesHint: "Até 4 de cada, em ordem de preferência. Nos Detalhes destacamos os que cada serviço tiver, nessa ordem.",
+    audioLanguages: "Áudio",
+    subtitleLanguages: "Legendas",
+    addLanguage: "Adicionar idioma",
+    languagesFull: "Já são 4. Remova um para adicionar outro.",
+    noLanguages: "Nenhum ainda: os Detalhes mostram os quatro primeiros.",
+    moveLanguageUp: "Subir {language}",
+    moveLanguageDown: "Descer {language}",
+    removeLanguage: "Remover {language}",
     genres: "Gêneros favoritos",
     defaults: "Filtros padrão",
     defaultsHint:

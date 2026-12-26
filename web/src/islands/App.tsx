@@ -13,7 +13,7 @@ import type {
 import { fmt, formatNumber, t } from "../i18n";
 import { currentTheme, setTheme, type Theme } from "../logic/theme";
 import FamilyMembers from "./FamilyMembers";
-import { FamilyTitlesContext } from "./FamilyTitles";
+import { FamilyTitlesContext, LanguagePrefsContext } from "./FamilyTitles";
 import Finder from "./Finder";
 import HiddenTitles from "./HiddenTitles";
 import Icon from "./Icon";
@@ -327,7 +327,14 @@ export default function App() {
             onMark: markTitle,
           }}
         >
-          <ScreenGuard>{body}</ScreenGuard>
+          <LanguagePrefsContext.Provider
+            value={{
+              audio: profile?.audio_languages ?? [],
+              subtitles: profile?.subtitle_languages ?? [],
+            }}
+          >
+            <ScreenGuard>{body}</ScreenGuard>
+          </LanguagePrefsContext.Provider>
         </FamilyTitlesContext.Provider>
       </main>
     </>

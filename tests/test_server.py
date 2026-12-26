@@ -108,6 +108,14 @@ def test_profile_round_trip_normalizes_regions_and_services():
     assert c.get("/api/profile").json()["profile"] == saved
 
 
+def test_profile_keeps_preferred_languages_in_order():
+    c, _ = client()
+    body = {**PROFILE, "audio_languages": ["sv", "es", "sv"], "subtitle_languages": ["en", "es"]}
+    saved = c.put("/api/profile", json=body).json()["profile"]
+    assert saved["audio_languages"] == ["sv", "es"]
+    assert saved["subtitle_languages"] == ["en", "es"]
+
+
 @pytest.mark.parametrize(
     "patch",
     [
@@ -116,6 +124,8 @@ def test_profile_round_trip_normalizes_regions_and_services():
         {"children_ages": [-1]},
         {"children_ages": []},
         {"children_ages": list(range(11))},
+        {"audio_languages": ["es", "sv", "en", "fr", "de"]},
+        {"subtitle_languages": ["Spanish"]},
     ],
 )
 def test_profile_rejects_bad_values(patch):
