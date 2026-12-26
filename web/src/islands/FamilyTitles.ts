@@ -12,6 +12,15 @@ export interface FamilyTitles {
 
 export const FamilyTitlesContext = createContext<FamilyTitles | null>(null);
 
+/** The family's preferred audio and subtitle languages, most wanted first, for every card's
+ * Details wherever it opens. */
+export interface LanguagePrefs {
+  audio: string[];
+  subtitles: string[];
+}
+
+export const LanguagePrefsContext = createContext<LanguagePrefs>({ audio: [], subtitles: [] });
+
 /** Set inside a card's dialog: shows another title in that same dialog. A poster pressed in
  * there replaces the open card instead of stacking a second dialog on top, so closing always
  * goes back to the page. */

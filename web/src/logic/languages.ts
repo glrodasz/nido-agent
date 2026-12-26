@@ -71,14 +71,56 @@ function baseLanguage(code: string): string {
   }
 }
 
-/** Display names in the page's language, deduplicated: the page's language first, then English,
- * then the region's own, then the rest alphabetically. */
-export function languageNames(codes: string[], pageLocale: string, region: string): string[] {
+// Norwegian comes as "nor", "nob" or "nno"; a family that prefers Norwegian wants any of them.
+const SAME_LANGUAGE: Record<string, string> = { nb: "no", nn: "no" };
+
+// Small linking words that stay lowercase in a title-cased name ("Español de España").
+const LOWER_WORDS = new Set(["de", "del", "do", "da", "dos", "das", "of", "and", "y", "e"]);
+
+/** Every word capitalised, in the page's language, except small linking words. */
+export function titleCase(name: string, pageLocale: string): string {
+  return name
+    .split(" ")
+    .map((word, i) =>
+      i > 0 && LOWER_WORDS.has(word)
+        ? word
+        : word.replace(/\p{L}/u, (c) => c.toLocaleUpperCase(pageLocale)),
+    )
+    .join(" ");
+}
+
+/** The two-letter code a preference is saved as: "spa-419" and "es" both give "es". */
+export function languageKey(code: string): string {
+  const base = baseLanguage(code).toLowerCase();
+  return SAME_LANGUAGE[base] ?? base;
+}
+
+/** Languages a family can mark as preferred, by code. Intl names them in the page's language. */
+export const PREFERABLE_LANGUAGES = [
+  "ar", "cs", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "hu", "is", "it", "ja",
+  "ko", "nl", "no", "pl", "pt", "ro", "ru", "sv", "th", "tr", "uk", "zh",
+];
+
+/** A language's name in the page's language ("es" -> "español"). */
+export function languageName(code: string, pageLocale: string): string {
+  try {
+    return titleCase(new Intl.DisplayNames([pageLocale], { type: "language" }).of(tag(code)) ?? code, pageLocale);
+  } catch {
+    return code;
+  }
+}
+
+interface Named {
+  name: string;
+  key: string;
+}
+
+function named(codes: string[], pageLocale: string, region: string): Named[] {
   let names: Intl.DisplayNames;
   try {
     names = new Intl.DisplayNames([pageLocale], { type: "language" });
   } catch {
-    return codes;
+    return codes.map((code) => ({ name: code, key: languageKey(code) }));
   }
   const first = [pageLocale.split("-")[0], "en", REGION_LANGUAGE[region.toUpperCase()] ?? ""];
   const rank = (code: string) => {
@@ -86,19 +128,44 @@ export function languageNames(codes: string[], pageLocale: string, region: strin
     return i === -1 ? first.length : i;
   };
   const seen = new Set<string>();
-  const found: { name: string; rank: number }[] = [];
+  const found: (Named & { rank: number })[] = [];
   for (const code of codes) {
     let name: string;
     try {
-      name = names.of(tag(code)) ?? code;
+      name = titleCase(names.of(tag(code)) ?? code, pageLocale);
     } catch {
       name = code;
     }
     if (seen.has(name)) continue;
     seen.add(name);
-    found.push({ name, rank: rank(code) });
+    found.push({ name, key: languageKey(code), rank: rank(code) });
   }
   return found
     .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, pageLocale))
-    .map((f) => f.name);
+    .map(({ name, key }) => ({ name, key }));
+}
+
+/** Display names in the page's language, deduplicated: the page's language first, then English,
+ * then the region's own, then the rest alphabetically. */
+export function languageNames(codes: string[], pageLocale: string, region: string): string[] {
+  return named(codes, pageLocale, region).map((n) => n.name);
+}
+
+/** A service's languages split for the card: the family's preferred ones it has, in the
+ * family's order, and the rest in `languageNames` order. */
+export function splitPreferred(
+  codes: string[],
+  preferred: string[],
+  pageLocale: string,
+  region: string,
+): { preferred: string[]; rest: string[] } {
+  const all = named(codes, pageLocale, region);
+  const order = preferred.map(languageKey);
+  const wanted = all
+    .filter((n) => order.includes(n.key))
+    .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  return {
+    preferred: wanted.map((n) => n.name),
+    rest: all.filter((n) => !order.includes(n.key)).map((n) => n.name),
+  };
 }

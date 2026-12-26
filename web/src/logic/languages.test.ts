@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { languageNames, languagesFor } from "./languages";
+import { languageNames, languagesFor, splitPreferred, titleCase } from "./languages";
 import type { Offer, TitleLanguages } from "./types";
 
 const offer = (provider: string, service: string | null, region = "SE"): Offer => ({
@@ -38,10 +38,10 @@ describe("languagesFor", () => {
 describe("languageNames", () => {
   it("names ISO 639-2 codes in the page language, its own and English first", () => {
     expect(languageNames(["swe", "eng", "jpn", "spa"], "es", "SE")).toEqual([
-      "español",
-      "inglés",
-      "sueco",
-      "japonés",
+      "Español",
+      "Inglés",
+      "Sueco",
+      "Japonés",
     ]);
     expect(languageNames(["fre", "eng", "swe"], "en", "SE")).toEqual(["English", "Swedish", "French"]);
   });
@@ -51,5 +51,39 @@ describe("languageNames", () => {
     expect(names).toContain("Latin American Spanish");
     expect(names).toContain("European Spanish");
     expect(names.filter((n) => n === "English")).toHaveLength(1);
+  });
+});
+
+describe("splitPreferred", () => {
+  it("keeps the family's order and leaves the rest in display order", () => {
+    expect(splitPreferred(["eng", "swe", "spa", "dan"], ["sv", "es"], "es", "SE")).toEqual({
+      preferred: ["Sueco", "Español"],
+      rest: ["Inglés", "Danés"],
+    });
+  });
+
+  it("matches every regional version of a preferred language", () => {
+    const { preferred, rest } = splitPreferred(["spa-419", "spa-ESP", "eng"], ["es"], "en", "SE");
+    expect(preferred).toEqual(["European Spanish", "Latin American Spanish"]);
+    expect(rest).toEqual(["English"]);
+  });
+
+  it("treats every Norwegian code as Norwegian", () => {
+    expect(splitPreferred(["nob", "eng"], ["no"], "en", "NO").preferred).toEqual(["Norwegian Bokmål"]);
+  });
+
+  it("returns nothing preferred when the service has none of them", () => {
+    expect(splitPreferred(["dan", "fin"], ["sv"], "es", "SE")).toEqual({
+      preferred: [],
+      rest: ["Danés", "Finés"],
+    });
+  });
+});
+
+describe("titleCase", () => {
+  it("capitalises every word but small linking words", () => {
+    expect(titleCase("español latinoamericano", "es")).toBe("Español Latinoamericano");
+    expect(titleCase("español de España", "es")).toBe("Español de España");
+    expect(titleCase("Norwegian Bokmål", "en")).toBe("Norwegian Bokmål");
   });
 });

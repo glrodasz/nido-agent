@@ -14,6 +14,9 @@ export interface Profile {
   avoid_categories: string[];
   max_runtime_min: number | null;
   min_imdb_rating: number | null;
+  // Preferred languages, most wanted first: highlighted in a card's audio and subtitles.
+  audio_languages?: string[];
+  subtitle_languages?: string[];
 }
 
 export interface Offer {

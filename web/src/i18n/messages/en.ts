@@ -392,6 +392,17 @@ const en = {
     avoid: "Content to avoid",
     avoidHint:
       "Used once guidance sources are connected. Until then each result links to Common Sense Media and the IMDb Parents Guide.",
+    languages: "Preferred languages",
+    languagesInfo: "About preferred languages",
+    languagesHint: "Up to 4 each, in order of preference. Details highlights the ones each service has, in this order.",
+    audioLanguages: "Audio",
+    subtitleLanguages: "Subtitles",
+    addLanguage: "Add a language",
+    languagesFull: "That's 4. Remove one to add another.",
+    noLanguages: "None yet: Details shows the first four.",
+    moveLanguageUp: "Move {language} up",
+    moveLanguageDown: "Move {language} down",
+    removeLanguage: "Remove {language}",
     genres: "Favourite genres",
     defaults: "Default filters",
     defaultsHint:

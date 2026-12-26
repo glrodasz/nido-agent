@@ -4421,8 +4421,146 @@ button.related-open:hover:not(:disabled) .related-poster {
   font-size: inherit;
 }
 
+/* The family's preferred languages a service has (Family → Preferred languages). */
+.lang-preferred {
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--coral-soft);
+  color: var(--coral-ink);
+  font-weight: 600;
+}
+
 .languages-status {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+/* Family → Preferred languages: two ordered lists (audio, subtitles), rank first. */
+/* The info bubble opens under the whole legend, from its left edge, so it fits on phones. */
+.lang-prefs > legend {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.info-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.info-btn:hover,
+.info-btn[aria-expanded="true"] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.info-btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* An info icon's note: a small bubble on hover, focus or press, never text on the page. */
+.info-tip {
+  display: inline-flex;
+}
+
+.info-bubble {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: min(18rem, 80vw);
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: var(--band);
+  color: var(--band-text);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.4;
+  box-shadow: var(--shadow);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.info-tip:hover .info-bubble,
+.info-btn:focus-visible + .info-bubble,
+.info-bubble-open {
+  visibility: visible;
+  opacity: 1;
+}
+
+.lang-prefs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin-top: 0.3rem;
+}
+
+.lang-order {
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+}
+
+.lang-order-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.lang-order-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.lang-order-list li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto auto 2.25rem;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.lang-rank {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: var(--coral-soft);
+  color: var(--coral-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lang-order-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lang-add {
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.45rem 0.6rem;
+  justify-self: start;
+  max-width: 100%;
 }
