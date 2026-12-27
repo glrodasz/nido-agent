@@ -113,14 +113,17 @@ shared classes named here instead of writing new look-alikes.
   at the top and scrolls only the card under it; on phones (≤560px) it takes the whole screen.
   Once the card's own title scrolls under that bar, the bar shows a square of the poster, the
   title and year · type · length, so the family always knows which title they are reading.
+  On phones the service button and To watch (`.watch-main`) leave the card for a footer fixed
+  at the bottom of that dialog, always visible. Cards on the page keep them in place.
 - **Destructive actions use `.btn-danger`** (red outline with an icon, like Sign out).
 - **A title card ends in one row, under one divider** (`.card-tabs`): on the left the tabs,
   Details, Collection (when the movie has one) and Similar, all closed until pressed; on the
   right (`.card-tabs-end`) the destructive action as a red link (`.link.link-danger`), "Don't
   suggest", and then what a list adds, such as "Hide details" (`TitleCard`'s `end`). "Don't
   suggest" sits there, not among the marks, so on wide screens the marks fit in one row. Never
-  add a footer or a second divider under this row. On phones the tabs keep one line and the
-  right side goes under them, still on the right.
+  add a footer or a second divider under this row. On phones (`usePhone`) "Don't suggest" moves
+  instead right under the marks, on the right under "Our kid didn't like it", with its age
+  choice under it; the tabs keep one line and what a list adds goes under them, on the right.
 - **What changes a ban lives in the hidden note** (`TitleMarks`): "Suggest again" and, for a
   ban until an age, "Hide always", both quiet links beside the "Hidden until…" text.
 - **Secondary add buttons** are `.btn.btn-small.btn-with-icon` with the plus icon.

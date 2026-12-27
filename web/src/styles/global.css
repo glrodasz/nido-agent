@@ -3566,6 +3566,11 @@ a.imdb:hover {
   }
 }
 
+/* The service button and Save: part of the watch row, except as a title dialog's footer. */
+.watch-main {
+  display: contents;
+}
+
 /* Save: top right on wide screens, next to the service button on phones. */
 .save-phone,
 .watch-break {
@@ -3665,16 +3670,16 @@ a.imdb:hover {
   }
 
   /* The service button and Save split the first line in half. */
-  .watch > .svc-btn,
-  .watch > .svc-split,
-  .watch > .save-phone {
+  .watch-main > .svc-btn,
+  .watch-main > .svc-split,
+  .watch-main > .save-phone {
     /* Exact halves: with flex-basis 0 the button's padding would still make Save wider. */
     flex: 0 0 calc(50% - 0.2rem);
     min-width: 0;
   }
 
-  .watch > .svc-btn,
-  .watch > .save-phone,
+  .watch-main > .svc-btn,
+  .watch-main > .save-phone,
   .svc-split > .svc-btn:first-child {
     justify-content: center;
     padding: 0 0.5rem;
@@ -3695,6 +3700,20 @@ a.imdb:hover {
     -webkit-line-clamp: 3;
     font-size: 0.85rem;
   }
+}
+
+/* Phones: "Don't suggest…" under the marks, on the right like the "didn't like" column. */
+.dont-phone {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -0.25rem;
+}
+
+.dont-phone .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
 }
 
 /* "Don't suggest…": short on wide screens, the full choice on phones. */
@@ -4391,8 +4410,37 @@ button.related-open:hover:not(:disabled) .related-poster {
   cursor: pointer;
 }
 
-/* Phones: the card takes the whole screen. */
+/* Phones: the card takes the whole screen, and the service button and To watch move to a
+   footer fixed at its bottom, always at hand while reading. */
 @media (max-width: 560px) {
+  .title-dialog .watch-main {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 5;
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.6rem 1rem max(0.6rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .title-dialog .watch-main > * {
+    flex: 1 1 0;
+  }
+
+  /* The service button's menu opens upwards from the footer. */
+  .title-dialog .watch-main .svc-menu {
+    top: auto;
+    bottom: calc(100% + 0.35rem);
+  }
+
+  /* With the footer's buttons gone, IMDb and the other services start the row. */
+  .title-dialog .watch-break {
+    display: none;
+  }
+
   .title-dialog {
     width: 100%;
     max-width: none;
@@ -4408,8 +4456,9 @@ button.related-open:hover:not(:disabled) .related-poster {
     padding-top: max(0.6rem, env(safe-area-inset-top));
   }
 
+  /* Room for the footer, so the card's end scrolls clear of it. */
   .title-dialog-body {
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
   }
 }
 
