@@ -9,6 +9,7 @@ import Icon from "./Icon";
 import ScrollRow from "./ScrollRow";
 import Spinner from "./Spinner";
 import TitleCard from "./TitleCard";
+import { lockScroll } from "../logic/scrollLock";
 
 interface Props {
   result: TitleResult;
@@ -250,15 +251,17 @@ function TitleDialog({
   children: preact.ComponentChildren;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
   // Another title took the dialog over: start at its top.
   useEffect(() => {
-    ref.current?.scrollTo?.(0, 0);
+    scroller.current?.scrollTo?.(0, 0);
   }, [title]);
 
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal?.();
+    return lockScroll();
   }, []);
 
   return (
@@ -274,11 +277,14 @@ function TitleDialog({
         if (e.target === e.currentTarget) ref.current?.close();
       }}
     >
-      <div class="title-dialog-body">
+      {/* The close button's bar stays put; only the card under it scrolls. */}
+      <div class="title-dialog-bar">
         <button type="button" class="title-dialog-close" onClick={() => ref.current?.close()}>
           <Icon name="x" />
           <span class="sr-only">{t.card.close}</span>
         </button>
+      </div>
+      <div ref={scroller} class="title-dialog-body">
         <ReplaceCardContext.Provider value={onReplace}>{children}</ReplaceCardContext.Provider>
       </div>
     </dialog>

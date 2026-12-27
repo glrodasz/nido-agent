@@ -3,6 +3,7 @@ import { fmt, t } from "../i18n";
 import { largePoster } from "../logic/format";
 import Icon from "./Icon";
 import Spinner from "./Spinner";
+import { lockScroll } from "../logic/scrollLock";
 
 export type Media = { kind: "poster"; url: string } | { kind: "trailer"; youtubeId: string };
 
@@ -25,6 +26,7 @@ export default function MediaViewer({ media, title, onClose }: Props) {
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal?.();
+    return lockScroll();
   }, []);
 
   return (

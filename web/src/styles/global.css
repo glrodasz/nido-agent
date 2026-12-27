@@ -4281,18 +4281,25 @@ button.related-open:hover:not(:disabled) .related-poster {
   font-size: 0.78rem;
 }
 
-/* A related title's full card, over a dimmed page. */
+/* A related title's full card, over a dimmed page. The close button's bar stays at the top and
+   only the card under it scrolls; the page behind stays still (`lockScroll`). */
 .title-dialog {
   /* As wide as a card on the page, so the marks keep to one row here too. */
   width: min(94vw, 900px);
   max-height: 92vh;
+  max-height: 92dvh;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.6);
-  overflow: auto;
+  overflow: hidden;
+}
+
+.title-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .title-dialog::backdrop {
@@ -4300,16 +4307,25 @@ button.related-open:hover:not(:disabled) .related-poster {
   backdrop-filter: blur(3px);
 }
 
+.title-dialog-bar {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: 0.6rem 0.6rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
 .title-dialog-body {
-  position: relative;
-  /* The close button's row, then the card. */
-  padding-top: 2.75rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* A swipe that reaches the end stops here instead of moving the page. */
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .title-dialog-close {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
   display: grid;
   place-items: center;
   width: 2.25rem;
@@ -4319,6 +4335,28 @@ button.related-open:hover:not(:disabled) .related-poster {
   background: var(--surface-2);
   color: var(--text);
   cursor: pointer;
+}
+
+/* Phones: the card takes the whole screen. */
+@media (max-width: 560px) {
+  .title-dialog {
+    width: 100%;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .title-dialog-bar {
+    padding-top: max(0.6rem, env(safe-area-inset-top));
+  }
+
+  .title-dialog-body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }
 
 .title-dialog .card {

@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../i18n";
 import Spinner from "./Spinner";
+import { lockScroll } from "../logic/scrollLock";
 
 interface Props {
   title: string;
@@ -30,6 +31,7 @@ export default function ConfirmDialog({
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal?.();
+    return lockScroll();
   }, []);
 
   async function confirm() {

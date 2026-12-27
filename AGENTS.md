@@ -107,6 +107,10 @@ shared classes named here instead of writing new look-alikes.
   confirmation reuses it; its confirm button carries the spinner. A dialog that asks about a
   title shows it with `TitleSummary` (`web/src/islands/TitleSummary.tsx`): the row's small
   poster, year, type, length, IMDb score and the list's own pills, such as why it is hidden.
+- **Dialogs keep the page still.** Every modal dialog calls `lockScroll`
+  (`web/src/logic/scrollLock.ts`) while open, so a swipe scrolls the dialog, never the page
+  behind it. A title's card in a dialog (`.title-dialog`) keeps its close button in a fixed bar
+  at the top and scrolls only the card under it; on phones (≤560px) it takes the whole screen.
 - **Destructive actions use `.btn-danger`** (red outline with an icon, like Sign out).
 - **A title card ends in one row, under one divider** (`.card-tabs`): on the left the tabs,
   Details, Collection (when the movie has one) and Similar, all closed until pressed; on the
