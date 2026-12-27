@@ -122,7 +122,7 @@ shared classes named here instead of writing new look-alikes.
   suggest", and then what a list adds, such as "Hide details" (`TitleCard`'s `end`). "Don't
   suggest" sits there, not among the marks, so on wide screens the marks fit in one row. Never
   add a footer or a second divider under this row. On phones (`usePhone`) "Don't suggest" moves
-  instead right under the marks, on the right under "Our kid didn't like it", with its age
+  instead right under the marks, aligned to the left, with its age
   choice under it; the tabs keep one line and what a list adds goes under them, on the right.
 - **What changes a ban lives in the hidden note** (`TitleMarks`): "Suggest again" and, for a
   ban until an age, "Hide always", both quiet links beside the "Hidden until…" text.
