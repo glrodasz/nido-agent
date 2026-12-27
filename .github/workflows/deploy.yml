@@ -112,6 +112,13 @@ jobs:
           REGIONS: ${{ vars.NIDO_REGIONS }}
           CHAT_PER_DAY: ${{ vars.NIDO_MAX_CHAT_TURNS_PER_DAY }}
           SEARCHES_PER_DAY: ${{ vars.NIDO_MAX_SEARCHES_PER_DAY }}
+          DAILY_BUILDS: ${{ vars.NIDO_MAX_DAILY_BUILDS_PER_DAY }}
+          GLOBAL_CHATS: ${{ vars.NIDO_GLOBAL_CHAT_TURNS_PER_DAY }}
+          GLOBAL_SEARCHES: ${{ vars.NIDO_GLOBAL_SEARCHES_PER_DAY }}
+          GLOBAL_RELATED: ${{ vars.NIDO_GLOBAL_RELATED_PER_DAY }}
+          GLOBAL_DETAILS: ${{ vars.NIDO_GLOBAL_DETAILS_PER_DAY }}
+          GLOBAL_BUILDS: ${{ vars.NIDO_GLOBAL_DAILY_BUILDS_PER_DAY }}
+          PER_MINUTE: ${{ vars.NIDO_MAX_REQUESTS_PER_MINUTE }}
         run: |
           # A file, not --set-env-vars: values hold commas (email list, regions) and "@" (emails),
           # which collide with any inline delimiter. JSON is valid YAML for --env-vars-file.
@@ -119,14 +126,28 @@ jobs:
           jq -n --arg project "${PROJECT_ID}" --arg emails "${ALLOWED_EMAILS}" \
                 --arg model "${MODEL}" --arg fallback "${FALLBACK_MODEL}" \
                 --arg regions "${REGIONS}" --arg chats "${CHAT_PER_DAY}" \
-                --arg searches "${SEARCHES_PER_DAY}" '
+                --arg searches "${SEARCHES_PER_DAY}" \
+                --arg daily_builds "${DAILY_BUILDS}" \
+                --arg global_chats "${GLOBAL_CHATS}" \
+                --arg global_searches "${GLOBAL_SEARCHES}" \
+                --arg global_related "${GLOBAL_RELATED}" \
+                --arg global_details "${GLOBAL_DETAILS}" \
+                --arg global_builds "${GLOBAL_BUILDS}" \
+                --arg per_minute "${PER_MINUTE}" '
             {NIDO_STORE: "firestore", NIDO_AUTH: "firebase",
              GOOGLE_CLOUD_PROJECT: $project, NIDO_ALLOWED_EMAILS: $emails}
             + (if $model == "" then {} else {NIDO_MODEL: $model} end)
             + (if $fallback == "" then {} else {NIDO_FALLBACK_MODEL: $fallback} end)
             + (if $regions == "" then {} else {NIDO_REGIONS: $regions} end)
             + (if $chats == "" then {} else {NIDO_MAX_CHAT_TURNS_PER_DAY: $chats} end)
-            + (if $searches == "" then {} else {NIDO_MAX_SEARCHES_PER_DAY: $searches} end)' \
+            + (if $searches == "" then {} else {NIDO_MAX_SEARCHES_PER_DAY: $searches} end)
+            + (if $daily_builds == "" then {} else {NIDO_MAX_DAILY_BUILDS_PER_DAY: $daily_builds} end)
+            + (if $global_chats == "" then {} else {NIDO_GLOBAL_CHAT_TURNS_PER_DAY: $global_chats} end)
+            + (if $global_searches == "" then {} else {NIDO_GLOBAL_SEARCHES_PER_DAY: $global_searches} end)
+            + (if $global_related == "" then {} else {NIDO_GLOBAL_RELATED_PER_DAY: $global_related} end)
+            + (if $global_details == "" then {} else {NIDO_GLOBAL_DETAILS_PER_DAY: $global_details} end)
+            + (if $global_builds == "" then {} else {NIDO_GLOBAL_DAILY_BUILDS_PER_DAY: $global_builds} end)
+            + (if $per_minute == "" then {} else {NIDO_MAX_REQUESTS_PER_MINUTE: $per_minute} end)' \
             > "${env_file}"
           # Only secrets that hold a value: a missing Gemini key turns chat off, it does not
           # break the deploy (the filter search still works).

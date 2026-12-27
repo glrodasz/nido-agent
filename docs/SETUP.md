@@ -101,7 +101,7 @@ bootstrap prints the `gh variable set` commands with the values filled in.
 | `FIREBASE_AUTH_DOMAIN` | `my-project.firebaseapp.com` |
 | `FIREBASE_APP_ID` | `1:123:web:abc` |
 | `SITE_URL` | optional custom domain, `https://nido.example.com` (see [Custom domain](#custom-domain)) |
-| `NIDO_MODEL`, `NIDO_FALLBACK_MODEL`, `NIDO_REGIONS`, `NIDO_MAX_CHAT_TURNS_PER_DAY`, `NIDO_MAX_SEARCHES_PER_DAY` | optional overrides of the defaults in `src/nido/config.py` (`NIDO_FALLBACK_MODEL=none` turns the fallback off) |
+| `NIDO_MODEL`, `NIDO_FALLBACK_MODEL`, `NIDO_REGIONS`, `NIDO_MAX_CHAT_TURNS_PER_DAY`, `NIDO_MAX_SEARCHES_PER_DAY`, `NIDO_MAX_DAILY_BUILDS_PER_DAY`, `NIDO_GLOBAL_CHAT_TURNS_PER_DAY`, `NIDO_GLOBAL_SEARCHES_PER_DAY`, `NIDO_GLOBAL_RELATED_PER_DAY`, `NIDO_GLOBAL_DETAILS_PER_DAY`, `NIDO_GLOBAL_DAILY_BUILDS_PER_DAY`, `NIDO_MAX_REQUESTS_PER_MINUTE` | optional overrides of the defaults in `src/nido/config.py` (`NIDO_FALLBACK_MODEL=none` turns the fallback off) |
 
 Until they are all set, `deploy.yml` only leaves a notice.
 
@@ -159,6 +159,15 @@ Without `GOOGLE_API_KEY` the chat box is hidden and the filter search still work
   `NIDO_MAX_SEARCHES_PER_DAY` searches (default 150) per UTC day, counted in Firestore so a
   restart does not reset them. Families whose owner is on `NIDO_ALLOWED_EMAILS` have no limit
   and see today's usage instead. The filter search never calls the model.
+- Today's picks are free, but a family gets at most `NIDO_MAX_DAILY_BUILDS_PER_DAY` builds a day
+  (default 10, two searches each). Past that the page shows the newest picks of the last two days
+  that suit the youngest child's age now, or none.
+- Any Google account can start a family, so all families outside `NIDO_ALLOWED_EMAILS` also share
+  a daily cap per kind: `NIDO_GLOBAL_CHAT_TURNS_PER_DAY` (200), `NIDO_GLOBAL_SEARCHES_PER_DAY`
+  (500), `NIDO_GLOBAL_RELATED_PER_DAY` and `NIDO_GLOBAL_DETAILS_PER_DAY` (1,000 each) and
+  `NIDO_GLOBAL_DAILY_BUILDS_PER_DAY` (100). `0` turns that kind off for them.
+- One person gets `NIDO_MAX_REQUESTS_PER_MINUTE` (default 30) searches, questions, cards and
+  related lists a minute, counted in memory. Accounts on `NIDO_ALLOWED_EMAILS` are exempt.
 - TMDB details are cached for a day and IMDb scores for a week in Firestore, so repeated searches
   do not spend the OMDb free quota.
 - The budget sends emails at 50, 90 and 100 % and the kill switch unlinks billing at 100 %.

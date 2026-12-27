@@ -72,7 +72,7 @@ Scoring and exclusion live in [`ranking.py`](../src/nido/ranking.py) and are cov
 | `families/{family}/titles/{key}` | marks: seen, liked or disliked, rewatch, Don't suggest |
 | `members/{uid}` | which family an account belongs to, and its role |
 | `invites/{token}` | single-use invite links, valid 7 days |
-| `usage/{family}_{day}` | daily quota counters; a TTL on `expire_at` deletes them |
+| `usage/{family}_{day}` | daily quota counters, and those all families share under `all-families_{day}`; a TTL on `expire_at` deletes them |
 | `ask_logs/{id}` | one Ask Nido question: who it was for (ages, no names), tool calls, reply, cards, time, models, 👍/👎 and later saves or marks; a TTL on `expire_at` deletes it after 30 days |
 | `cache/{key}` | TMDB and OMDb responses with their retrieval time; a TTL on `expire_at` deletes stale ones |
 

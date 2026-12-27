@@ -243,7 +243,7 @@ export default function Finder({
       return await work();
     } catch (err) {
       // Out of today's quota: the tag under the ask box says so, no need for a second message.
-      if (err instanceof ApiError && err.status === 429) {
+      if (err instanceof ApiError && err.status === 429 && !err.retryAfter) {
         setQuota((q) => ({ ...q, [kind]: { used: q[kind]?.limit ?? 0, limit: q[kind]?.limit ?? 0 } }));
       }
       else onError(err instanceof Error ? err.message : t.app.somethingWrong);

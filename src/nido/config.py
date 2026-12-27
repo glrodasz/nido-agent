@@ -87,6 +87,32 @@ class Settings:
     max_details_per_day: int = field(
         default_factory=lambda: _env_int("NIDO_MAX_DETAILS_PER_DAY", 300)
     )
+    # Builds of Today's picks (two searches each). Picks stay free and never show as used; this
+    # only stops a profile whose ages keep changing from building them without end.
+    max_daily_builds_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_MAX_DAILY_BUILDS_PER_DAY", 10)
+    )
+    # The same kinds, counted over every family together (NIDO_ALLOWED_EMAILS ones aside): any
+    # Google account starts a family, so without these several accounts could use up the keys.
+    global_chat_turns_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_GLOBAL_CHAT_TURNS_PER_DAY", 200)
+    )
+    global_searches_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_GLOBAL_SEARCHES_PER_DAY", 500)
+    )
+    global_related_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_GLOBAL_RELATED_PER_DAY", 1000)
+    )
+    global_details_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_GLOBAL_DETAILS_PER_DAY", 1000)
+    )
+    global_daily_builds_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_GLOBAL_DAILY_BUILDS_PER_DAY", 100)
+    )
+    # Searches, questions, cards and related lists one person may ask for in a minute.
+    max_requests_per_minute: int = field(
+        default_factory=lambda: _env_int("NIDO_MAX_REQUESTS_PER_MINUTE", 30)
+    )
     # Language lookups on the Streaming Availability API, for all families together: its free
     # plan is about 1,000 calls a month. Cached answers are free; only misses count.
     max_language_lookups_per_day: int = field(

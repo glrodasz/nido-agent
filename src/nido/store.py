@@ -9,7 +9,8 @@ Two implementations behind one interface: `MemoryStore` for tests and local runs
     members/{uid}                     one Member per account: which family it belongs to
     invites/{token}                   one Invite per invite link (single use, expires)
     usage/{family}_{day}              {<kind>: count, expire_at}: requests a family made that UTC
-                                      day, for the daily quotas; TTL on expire_at cleans them up
+                                      day, for the daily quotas; TTL on expire_at cleans them up.
+                                      The family ALL_FAMILIES holds the counts shared by all
     ask_logs/{id}                     one Ask Nido question with its answer, for the Quality page
                                       (nido.asklog); TTL on expire_at deletes it after 30 days
 
@@ -29,6 +30,10 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
 
 from nido.models import FamilyProfile, Invite, Member, TitleMark, WatchlistItem
+
+# Counts the requests of every family together, for the global daily caps. Never a real family: a
+# family id is a Firebase uid, which has no hyphen for Google accounts.
+ALL_FAMILIES = "all-families"
 
 
 @dataclass(frozen=True)

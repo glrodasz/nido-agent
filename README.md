@@ -44,7 +44,7 @@ age ratings never depend on them. Services: Netflix, Disney+, HBO Max, Prime Vid
 | **Every claim has a source** | Ratings, classifications and offers carry their source and retrieval date ([`models.py`](src/nido/models.py)). Missing data is shown as missing, never guessed. |
 | **Evidence and AI stay apart** | The data model keeps guidance observations (official, editorial, user, AI inference) append-only, and AI summaries must cite them. For now Nido links to Common Sense Media and the IMDb Parents Guide instead of describing scenes. |
 | **The saved profile is the floor** | Children's ages, content to avoid and banned titles reach the tools through session state, not through the model: a chat message can narrow a search, never loosen it. |
-| **Free tier** | One ADK agent, Gemini Flash-Lite with a fallback model, a per-turn model call cap, daily quotas per family and cached API responses. |
+| **Free tier** | One ADK agent, Gemini Flash-Lite with a fallback model, a per-turn model call cap, daily quotas per family and for all families together, and cached API responses. |
 
 ## Quick start
 
@@ -93,6 +93,7 @@ Deploying your own instance to Cloud Run and Firebase Hosting is covered step by
 | Who writes the criteria | the filter panel, starting from the profile's defaults | Gemini, from the parent's message and the profile |
 | What runs | `Toolbox.search` | the ADK agent, which calls `find_titles` (a shortlist) or `look_up_title` (a title by name, in any language or only part of it: "is Bluey OK for us?", "eva y beba"), both backed by the same search; a short question is also searched as a name by the server itself |
 | Daily quota per family | 150 searches | 40 turns |
+| Daily cap for all families together | 500 searches | 200 turns |
 
 Both return the same card shape, so the web app renders results the same way. In chat the cards
 follow the answer: titles the reply names come first, in its order. The page shows the cards and
@@ -181,7 +182,8 @@ change:
 | `NIDO_MODEL` / `NIDO_FALLBACK_MODEL` | `gemini-3.1-flash-lite` / `gemini-3.5-flash-lite` | main model and the one used on 429/5xx (`none` turns the fallback off) |
 | `NIDO_MAX_LLM_CALLS` | `8` | model calls per chat turn |
 | `NIDO_MAX_CHAT_TURNS_PER_DAY` / `NIDO_MAX_SEARCHES_PER_DAY` | `40` / `150` | daily quotas per family, reset at 00:00 UTC |
-| `NIDO_ALLOWED_EMAILS` | unset | families these emails own have no daily quota |
+| `NIDO_GLOBAL_CHAT_TURNS_PER_DAY` / `NIDO_GLOBAL_SEARCHES_PER_DAY` | `200` / `500` | daily caps shared by all families |
+| `NIDO_ALLOWED_EMAILS` | unset | families these emails own have no daily quota and stay out of the shared caps |
 | `NIDO_STORE` / `NIDO_AUTH` | `memory` / `none` locally | `firestore` / `firebase` on Cloud Run |
 
 The full list, with the GCP and GitHub variables, is in [docs/SETUP.md](docs/SETUP.md).
