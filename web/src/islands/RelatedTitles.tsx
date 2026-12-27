@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useId, useRef, useState } from "preact/hooks";
 import { fmt, t } from "../i18n";
 import { api } from "../logic/api";
-import { posterHue } from "../logic/format";
+import { posterHue, yearSpan } from "../logic/format";
 import type { RelatedItem, RelatedKind, RelatedList, TitleResult } from "../logic/types";
 import { FamilyTitlesContext, ReplaceCardContext } from "./FamilyTitles";
 import Icon from "./Icon";
@@ -209,7 +209,7 @@ export default function RelatedTitles({
         )}
       </div>
       {card && family && (
-        <TitleDialog title={card.title} onClose={() => setCard(null)} onReplace={setCard}>
+        <TitleDialog card={card} onClose={() => setCard(null)} onReplace={setCard}>
           <TitleCard
             // A new title starts as a fresh card: nothing left open from the one before.
             key={keyOf(card)}
@@ -240,23 +240,41 @@ function StripPoster({ item }: { item: RelatedItem }) {
 
 /** A title's full card over the page: a native modal dialog, like the poster and trailer viewer. */
 function TitleDialog({
-  title,
+  card,
   onClose,
   onReplace,
   children,
 }: {
-  title: string;
+  card: TitleResult;
   onClose: () => void;
   onReplace: (card: TitleResult) => void;
   children: preact.ComponentChildren;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  // The card's own title has scrolled under the bar: the bar names the title instead.
+  const [covered, setCovered] = useState(false);
+  const title = card.title;
 
   // Another title took the dialog over: start at its top.
   useEffect(() => {
     scroller.current?.scrollTo?.(0, 0);
-  }, [title]);
+    setCovered(false);
+    const root = scroller.current;
+    const heading = root?.querySelector(".card-head h3");
+    if (!root || !heading || typeof IntersectionObserver === "undefined") return;
+    const watcher = new IntersectionObserver(([entry]) => setCovered(!entry.isIntersecting), { root });
+    watcher.observe(heading);
+    return () => watcher.disconnect();
+  }, [keyOf(card)]);
+
+  const meta = [
+    yearSpan(card),
+    card.media_type === "tv" ? t.card.series : t.card.movie,
+    card.runtime_min
+      ? fmt(card.media_type === "tv" ? t.card.perEpisode : t.card.minutes, { n: card.runtime_min })
+      : null,
+  ].filter(Boolean);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -279,6 +297,18 @@ function TitleDialog({
     >
       {/* The close button's bar stays put; only the card under it scrolls. */}
       <div class="title-dialog-bar">
+        {/* Says again what the card under it already names, so screen readers skip it. */}
+        <div class={covered ? "title-dialog-name shown" : "title-dialog-name"} aria-hidden="true">
+          {card.poster_url ? (
+            <img class="title-dialog-thumb" src={card.poster_url} alt="" />
+          ) : (
+            <span class="title-dialog-thumb poster-empty" style={{ "--hue": posterHue(card.tmdb_id) }} />
+          )}
+          <span class="title-dialog-text">
+            <strong>{card.title}</strong>
+            <span class="muted">{meta.join(" · ")}</span>
+          </span>
+        </div>
         <button type="button" class="title-dialog-close" onClick={() => ref.current?.close()}>
           <Icon name="x" />
           <span class="sr-only">{t.card.close}</span>

@@ -111,6 +111,8 @@ shared classes named here instead of writing new look-alikes.
   (`web/src/logic/scrollLock.ts`) while open, so a swipe scrolls the dialog, never the page
   behind it. A title's card in a dialog (`.title-dialog`) keeps its close button in a fixed bar
   at the top and scrolls only the card under it; on phones (≤560px) it takes the whole screen.
+  Once the card's own title scrolls under that bar, the bar shows a square of the poster, the
+  title and year · type · length, so the family always knows which title they are reading.
 - **Destructive actions use `.btn-danger`** (red outline with an icon, like Sign out).
 - **A title card ends in one row, under one divider** (`.card-tabs`): on the left the tabs,
   Details, Collection (when the movie has one) and Similar, all closed until pressed; on the

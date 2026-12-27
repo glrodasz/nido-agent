@@ -4310,7 +4310,8 @@ button.related-open:hover:not(:disabled) .related-poster {
 .title-dialog-bar {
   display: flex;
   flex: none;
-  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
   padding: 0.6rem 0.6rem 0.4rem;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
@@ -4325,7 +4326,60 @@ button.related-open:hover:not(:disabled) .related-poster {
   -webkit-overflow-scrolling: touch;
 }
 
+/* The title, once the card's own heading scrolls under the bar: a square of its poster, the
+   name and year · type · length, each on one line. */
+.title-dialog-name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.25rem);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s;
+}
+
+.title-dialog-name.shown {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.title-dialog-thumb {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.4rem;
+  object-fit: cover;
+}
+
+.title-dialog-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.title-dialog-text > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.title-dialog-text strong {
+  font-family: var(--font-display);
+}
+
+.title-dialog-text .muted {
+  font-size: 0.82rem;
+}
+
 .title-dialog-close {
+  flex: none;
+  margin-left: auto;
   display: grid;
   place-items: center;
   width: 2.25rem;
