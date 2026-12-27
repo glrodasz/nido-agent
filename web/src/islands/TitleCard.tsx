@@ -19,6 +19,7 @@ import MediaViewer, { type Media } from "./MediaViewer";
 import RelatedTitles from "./RelatedTitles";
 import Spinner from "./Spinner";
 import TitleMarks, { BanChoice, canAgeBan } from "./TitleMarks";
+import { usePhone } from "./usePhone";
 import WhereToWatch from "./WhereToWatch";
 
 interface Props {
@@ -71,6 +72,8 @@ export default function TitleCard({
   // Choosing how long "Don't suggest" lasts; the link is hidden once the title is.
   const [choosingBan, setChoosingBan] = useState(false);
   const banned = Boolean(mark?.ban && mark.ban_active);
+  // Phones keep "Don't suggest" with the marks; wide screens at the end of the tab row.
+  const phone = usePhone();
   const trailer = trailerFor(result.trailers, locale);
   const headingId = useId();
   const sorted = sortOffers(result.where_to_watch, services);
@@ -128,6 +131,33 @@ export default function TitleCard({
     </button>
   );
 
+  const dontSuggest = !banned && (
+    <button
+      type="button"
+      class="link link-danger dont-suggest"
+      aria-expanded={choosingBan}
+      onClick={() => setChoosingBan(!choosingBan)}
+    >
+      <Icon name="eye-off" />
+      {canAgeBan(youngest) ? (
+        <>
+          <span class="dont-short">{t.marks.dontSuggest}</span>
+          <span class="dont-long">{t.marks.dontSuggestLong}</span>
+        </>
+      ) : (
+        t.marks.dontSuggest
+      )}
+    </button>
+  );
+  const banChoice = choosingBan && !banned && (
+    <BanChoice
+      youngest={youngest}
+      baselineAge={result.age_baseline_min ?? null}
+      onMark={onMark}
+      onDone={() => setChoosingBan(false)}
+    />
+  );
+
   return (
     <article class="card" aria-labelledby={headingId}>
       <div class="card-poster">
@@ -173,16 +203,19 @@ export default function TitleCard({
       <div class="card-rest">
 
         <div class="watch">
-          {primary && (
-            <ServiceButton
-              offer={primary}
-              more={alsoIncluded}
-              title={result.title}
-              region={region}
-            />
-          )}
-          {/* Phones: Save shares the row with the service button, under the poster. */}
-          {saveButton("save-phone")}
+          {/* Phones: Save shares the row with the service button, under the poster; in a
+              title's dialog that row is the footer, fixed at the bottom of the screen. */}
+          <div class="watch-main">
+            {primary && (
+              <ServiceButton
+                offer={primary}
+                more={alsoIncluded}
+                title={result.title}
+                region={region}
+              />
+            )}
+            {saveButton("save-phone")}
+          </div>
           <span class="watch-break" aria-hidden="true" />
           {others.map((o) => {
             const label = (
@@ -222,6 +255,8 @@ export default function TitleCard({
         </p>
 
         <TitleMarks mark={mark} onMark={onMark} />
+        {phone && dontSuggest && <div class="dont-phone">{dontSuggest}</div>}
+        {phone && banChoice}
 
         <RelatedTitles
           result={result}
@@ -296,37 +331,13 @@ export default function TitleCard({
           // Nido's suggestions, a red link away from the marks, and then whatever the list adds.
           end={
             <>
-              {!banned && (
-                <button
-                  type="button"
-                  class="link link-danger dont-suggest"
-                  aria-expanded={choosingBan}
-                  onClick={() => setChoosingBan(!choosingBan)}
-                >
-                  <Icon name="eye-off" />
-                  {canAgeBan(youngest) ? (
-                    <>
-                      <span class="dont-short">{t.marks.dontSuggest}</span>
-                      <span class="dont-long">{t.marks.dontSuggestLong}</span>
-                    </>
-                  ) : (
-                    t.marks.dontSuggest
-                  )}
-                </button>
-              )}
+              {!phone && dontSuggest}
               {end}
             </>
           }
-          hasEnd={!banned || Boolean(end)}
+          hasEnd={(!banned && !phone) || Boolean(end)}
         />
-        {choosingBan && !banned && (
-          <BanChoice
-            youngest={youngest}
-            baselineAge={result.age_baseline_min ?? null}
-            onMark={onMark}
-            onDone={() => setChoosingBan(false)}
-          />
-        )}
+        {!phone && banChoice}
       </div>
       {media && <MediaViewer media={media} title={result.title} onClose={() => setMedia(null)} />}
     </article>

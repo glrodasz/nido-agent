@@ -3566,6 +3566,11 @@ a.imdb:hover {
   }
 }
 
+/* The service button and Save: part of the watch row, except as a title dialog's footer. */
+.watch-main {
+  display: contents;
+}
+
 /* Save: top right on wide screens, next to the service button on phones. */
 .save-phone,
 .watch-break {
@@ -3665,16 +3670,16 @@ a.imdb:hover {
   }
 
   /* The service button and Save split the first line in half. */
-  .watch > .svc-btn,
-  .watch > .svc-split,
-  .watch > .save-phone {
+  .watch-main > .svc-btn,
+  .watch-main > .svc-split,
+  .watch-main > .save-phone {
     /* Exact halves: with flex-basis 0 the button's padding would still make Save wider. */
     flex: 0 0 calc(50% - 0.2rem);
     min-width: 0;
   }
 
-  .watch > .svc-btn,
-  .watch > .save-phone,
+  .watch-main > .svc-btn,
+  .watch-main > .save-phone,
   .svc-split > .svc-btn:first-child {
     justify-content: center;
     padding: 0 0.5rem;
@@ -3695,6 +3700,20 @@ a.imdb:hover {
     -webkit-line-clamp: 3;
     font-size: 0.85rem;
   }
+}
+
+/* Phones: "Don't suggest…" under the marks, on the left. */
+.dont-phone {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: -0.25rem;
+}
+
+.dont-phone .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
 }
 
 /* "Don't suggest…": short on wide screens, the full choice on phones. */
@@ -4281,18 +4300,25 @@ button.related-open:hover:not(:disabled) .related-poster {
   font-size: 0.78rem;
 }
 
-/* A related title's full card, over a dimmed page. */
+/* A related title's full card, over a dimmed page. The close button's bar stays at the top and
+   only the card under it scrolls; the page behind stays still (`lockScroll`). */
 .title-dialog {
   /* As wide as a card on the page, so the marks keep to one row here too. */
   width: min(94vw, 900px);
   max-height: 92vh;
+  max-height: 92dvh;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.6);
-  overflow: auto;
+  overflow: hidden;
+}
+
+.title-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .title-dialog::backdrop {
@@ -4300,16 +4326,79 @@ button.related-open:hover:not(:disabled) .related-poster {
   backdrop-filter: blur(3px);
 }
 
+.title-dialog-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.6rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
 .title-dialog-body {
-  position: relative;
-  /* The close button's row, then the card. */
-  padding-top: 2.75rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* A swipe that reaches the end stops here instead of moving the page. */
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* The title, once the card's own heading scrolls under the bar: a square of its poster, the
+   name and year · type · length, each on one line. */
+.title-dialog-name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.25rem);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s;
+}
+
+.title-dialog-name.shown {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.title-dialog-thumb {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.4rem;
+  object-fit: cover;
+}
+
+.title-dialog-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.title-dialog-text > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.title-dialog-text strong {
+  font-family: var(--font-display);
+}
+
+.title-dialog-text .muted {
+  font-size: 0.82rem;
 }
 
 .title-dialog-close {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
+  flex: none;
+  margin-left: auto;
   display: grid;
   place-items: center;
   width: 2.25rem;
@@ -4319,6 +4408,58 @@ button.related-open:hover:not(:disabled) .related-poster {
   background: var(--surface-2);
   color: var(--text);
   cursor: pointer;
+}
+
+/* Phones: the card takes the whole screen, and the service button and To watch move to a
+   footer fixed at its bottom, always at hand while reading. */
+@media (max-width: 560px) {
+  .title-dialog .watch-main {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 5;
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.6rem 1rem max(0.6rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .title-dialog .watch-main > * {
+    flex: 1 1 0;
+  }
+
+  /* The service button's menu opens upwards from the footer. */
+  .title-dialog .watch-main .svc-menu {
+    top: auto;
+    bottom: calc(100% + 0.35rem);
+  }
+
+  /* With the footer's buttons gone, IMDb and the other services start the row. */
+  .title-dialog .watch-break {
+    display: none;
+  }
+
+  .title-dialog {
+    width: 100%;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .title-dialog-bar {
+    padding-top: max(0.6rem, env(safe-area-inset-top));
+  }
+
+  /* Room for the footer, so the card's end scrolls clear of it. */
+  .title-dialog-body {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
 }
 
 .title-dialog .card {
