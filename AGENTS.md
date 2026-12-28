@@ -69,7 +69,9 @@ shared classes named here instead of writing new look-alikes.
   lives inside the open card.
 - **A title sits in one list only.** The Watchlist tab has two lists: To watch (the card's
   "To watch" button, never called Save) and On repeat. Marking a title Seen takes it off To
-  watch; On repeat marks it Seen too. Seen is one mark on the card, and no list adds its own
+  watch; On repeat marks it Seen too. Hiding a title (until an age or at every age) takes it
+  off To watch as well, and showing it again does not put it back; saving a hidden title to
+  watch lets Nido suggest it again. Seen is one mark on the card, and no list adds its own
   "watched" flag or button.
 - **After the two lists come two folded sections** (`details.fold-section`, closed until
   pressed): Seen (`SeenTitles`), then the titles Nido won't suggest (`HiddenTitles`), which

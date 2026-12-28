@@ -154,8 +154,9 @@ export default function App() {
         !updated.rewatch &&
         !updated.ban;
       setMarks((all) => [...(empty ? [] : [updated]), ...all.filter((m) => m.key !== updated.key)]);
-      // Seen it: the server took it off the to-watch list.
-      if (updated.seen) setWatchlist((w) => w.filter((i) => itemKey(i) !== updated.key));
+      // Seen or just hidden: the server took it off the to-watch list.
+      if (updated.seen || change.ban)
+        setWatchlist((w) => w.filter((i) => itemKey(i) !== updated.key));
     } catch (err) {
       setError(err instanceof Error ? err.message : t.app.markFailed);
     }
@@ -170,8 +171,8 @@ export default function App() {
       } else {
         const item = await api.save(result);
         setWatchlist((w) => [item, ...w]);
-        // To watch means not seen yet: the server took Seen and On repeat back.
-        if (marks.some((m) => m.key === key && m.seen)) setMarks(await api.marks());
+        // To watch means not seen and not hidden: the server took Seen, On repeat and the ban back.
+        if (marks.some((m) => m.key === key && (m.seen || m.ban))) setMarks(await api.marks());
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t.app.watchlistFailed);
