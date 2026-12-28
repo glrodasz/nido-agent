@@ -2296,6 +2296,33 @@ a.imdb:hover {
   font-style: italic;
 }
 
+/* Nido's AI age estimate: a pill on its list's rows and a badge in a card's Details. */
+.why-pill.why-ai,
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.why-pill.why-ai .icon,
+.ai-badge .icon {
+  width: 0.9em;
+  height: 0.9em;
+}
+
+.ai-badge {
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--coral-ink) 35%, var(--border));
+  background: color-mix(in srgb, var(--coral-ink) 9%, var(--surface));
+  color: var(--coral-ink);
+  font-weight: 600;
+}
+
+.ai-estimate {
+  margin-top: 0.5rem;
+}
+
 @media (max-width: 560px) {
   /* On a phone the pills get their own line. */
   .why-pills {

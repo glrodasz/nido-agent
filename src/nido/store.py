@@ -6,6 +6,8 @@ Two implementations behind one interface: `MemoryStore` for tests and local runs
     families/{uid}                    the family profile (FamilyProfile fields + updated_at)
     families/{uid}/watchlist/{key}    one WatchlistItem per saved title (key: "movie:123")
     families/{uid}/titles/{key}       one TitleMark per marked title: seen, liked, rewatch, banned
+    families/{uid}/age_estimates/{key} one EstimatedTitle per title Nido gave an AI age estimate
+                                      in the family's searches
     members/{uid}                     one Member per account: which family it belongs to
     invites/{token}                   one Invite per invite link (single use, expires)
     usage/{family}_{day}              {<kind>: count, expire_at}: requests a family made that UTC
@@ -29,7 +31,14 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
 
-from nido.models import FamilyProfile, Invite, Member, TitleMark, WatchlistItem
+from nido.models import (
+    EstimatedTitle,
+    FamilyProfile,
+    Invite,
+    Member,
+    TitleMark,
+    WatchlistItem,
+)
 
 # Counts the requests of every family together, for the global daily caps. Never a real family: a
 # family id is a Firebase uid, which has no hyphen for Google accounts.
@@ -52,6 +61,9 @@ class Store(Protocol):
     async def get_mark(self, uid: str, key: str) -> TitleMark | None: ...
     async def put_mark(self, uid: str, mark: TitleMark) -> None: ...
     async def delete_mark(self, uid: str, key: str) -> None: ...
+    async def list_estimated(self, uid: str) -> list[EstimatedTitle]: ...
+    async def put_estimated(self, uid: str, item: EstimatedTitle) -> None: ...
+    async def delete_estimated(self, uid: str, key: str) -> None: ...
     async def get_member(self, uid: str) -> Member | None: ...
     async def put_member(self, member: Member) -> None: ...
     async def delete_member(self, uid: str) -> None: ...
@@ -84,6 +96,7 @@ class Store(Protocol):
         ...
 
     async def cache_get(self, key: str, max_age: timedelta) -> Cached | None: ...
+    async def cache_delete(self, key: str) -> None: ...
     async def cache_put(self, key: str, data: dict[str, Any], ttl: timedelta) -> datetime:
         """Stores `data` and returns its retrieval time."""
         ...
@@ -98,6 +111,7 @@ class MemoryStore:
         self._profiles: dict[str, FamilyProfile] = {}
         self._watchlists: dict[str, dict[str, WatchlistItem]] = {}
         self._marks: dict[str, dict[str, TitleMark]] = {}
+        self._estimated: dict[str, dict[str, EstimatedTitle]] = {}
         self._cache: dict[str, Cached] = {}
         self._members: dict[str, Member] = {}
         self._invites: dict[str, Invite] = {}
@@ -132,6 +146,16 @@ class MemoryStore:
 
     async def delete_mark(self, uid: str, key: str) -> None:
         self._marks.get(uid, {}).pop(key, None)
+
+    async def list_estimated(self, uid: str) -> list[EstimatedTitle]:
+        items = self._estimated.get(uid, {}).values()
+        return sorted(items, key=lambda i: i.noted_at, reverse=True)
+
+    async def put_estimated(self, uid: str, item: EstimatedTitle) -> None:
+        self._estimated.setdefault(uid, {})[item.title.key] = item
+
+    async def delete_estimated(self, uid: str, key: str) -> None:
+        self._estimated.get(uid, {}).pop(key, None)
 
     async def get_member(self, uid: str) -> Member | None:
         return self._members.get(uid)
@@ -195,6 +219,9 @@ class MemoryStore:
         if hit is None or _now() - hit.retrieved_at > max_age:
             return None
         return hit
+
+    async def cache_delete(self, key: str) -> None:
+        self._cache.pop(key, None)
 
     async def cache_put(self, key: str, data: dict[str, Any], ttl: timedelta) -> datetime:
         now = _now()
@@ -261,6 +288,24 @@ class FirestoreStore:
 
     async def delete_mark(self, uid: str, key: str) -> None:
         await self._family(uid).collection("titles").document(_doc_id(key)).delete()
+
+    async def list_estimated(self, uid: str) -> list[EstimatedTitle]:
+        query = (
+            self._family(uid)
+            .collection("age_estimates")
+            .order_by("noted_at", direction="DESCENDING")
+        )
+        return [EstimatedTitle.model_validate(snap.to_dict()) async for snap in query.stream()]
+
+    async def put_estimated(self, uid: str, item: EstimatedTitle) -> None:
+        doc = self._family(uid).collection("age_estimates").document(_doc_id(item.title.key))
+        data = item.model_dump(mode="json")
+        # Real timestamps, so order_by sorts by time.
+        data.update(noted_at=item.noted_at, estimated_at=item.estimated_at)
+        await doc.set(data)
+
+    async def delete_estimated(self, uid: str, key: str) -> None:
+        await self._family(uid).collection("age_estimates").document(_doc_id(key)).delete()
 
     async def get_member(self, uid: str) -> Member | None:
         snap = await self._db.collection("members").document(uid).get()
@@ -372,6 +417,9 @@ class FirestoreStore:
         if not isinstance(retrieved_at, datetime) or _now() - retrieved_at > max_age:
             return None
         return Cached(data=json.loads(doc.get("payload") or "{}"), retrieved_at=retrieved_at)
+
+    async def cache_delete(self, key: str) -> None:
+        await self._db.collection("cache").document(_doc_id(key)).delete()
 
     async def cache_put(self, key: str, data: dict[str, Any], ttl: timedelta) -> datetime:
         now = _now()

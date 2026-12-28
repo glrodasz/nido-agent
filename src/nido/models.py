@@ -313,6 +313,22 @@ class WatchlistItem(BaseModel):
     added_at: datetime
 
 
+class EstimatedTitle(BaseModel):
+    """A title with no official age rating that Nido gave an AI age estimate while searching for
+    the family: its list in the Watchlist tab, so the family can check or delete each estimate.
+    The estimate itself is shared by every family (nido.age_estimate); this is the family's note
+    of it, with enough to show the row without another API call."""
+
+    title: TitleRef
+    name: str
+    year: int | None = None
+    poster_url: HttpUrl | None = None
+    age: int
+    categories: list[GuidanceCategory] = Field(default_factory=list)
+    estimated_at: datetime
+    noted_at: datetime
+
+
 class FamilyRole(StrEnum):
     OWNER = "owner"
     MEMBER = "member"

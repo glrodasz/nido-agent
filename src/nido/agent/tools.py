@@ -14,6 +14,7 @@ from urllib.parse import quote_plus
 
 from google.adk.tools import ToolContext
 
+from nido.age_estimate import AgeEstimator, Spend
 from nido.catalog import SERVICES_BY_KEY, SYSTEMS
 from nido.config import Settings
 from nido.models import (
@@ -27,10 +28,12 @@ from nido.models import (
 )
 from nido.ranking import (
     SHORTLIST_SIZE,
+    AgeBaseline,
     Candidate,
     Ranked,
     age_baseline,
     assess,
+    awaiting_age,
     evaluate,
     near_misses,
     shortlist,
@@ -83,6 +86,10 @@ OTHER_KIND = {
     MediaType.TV: "It is a series, and your filters are set to movies.",
 }
 UNRATED = "No official age rating found in any reference country."
+# Unrated titles a search hands back for the page to estimate ("age_pending"), best first, and
+# how many estimates one request may start at once. A name look-up estimates its own matches.
+MAX_PENDING = 8
+ESTIMATES_AT_ONCE = 4
 MAX_NAME_CHARS = 80
 
 # Genres Nido never suggests to a family with a child under 18 (AGENTS.md keeps them off the page
@@ -250,9 +257,13 @@ def prefilter_certification(youngest: int, kind: MediaType = MediaType.MOVIE) ->
 
 
 class Toolbox:
-    def __init__(self, settings: Settings, cache: Store | None = None) -> None:
+    def __init__(
+        self, settings: Settings, cache: Store | None = None, ages: AgeEstimator | None = None
+    ) -> None:
         self._settings = settings
         self._cache = cache
+        # AI age estimates for titles no country rated; none without a cache to keep them in.
+        self.ages = ages or (AgeEstimator(settings, cache) if cache is not None else None)
         self._tmdb: TmdbClient | None = None
         self._omdb: OmdbClient | None = None
         self._omdb_resumes = datetime.min.replace(tzinfo=UTC)
@@ -351,7 +362,7 @@ class Toolbox:
     ) -> Candidate:
         """Title, ratings and offers from TMDB; the IMDb score is added later (see _rate)."""
         data, retrieved_at = await self._details(media_type, tmdb_id)
-        return Candidate(
+        candidate = Candidate(
             title=tmdb_source.parse_title(media_type, data),
             classifications=tmdb_source.parse_classifications(media_type, data, now=retrieved_at),
             availability=[
@@ -362,6 +373,12 @@ class Toolbox:
                 )
             ],
         )
+        if self.ages is not None and age_baseline(candidate.classifications) is None:
+            # Only an estimate already made: reading one is a cache read, making one a model call.
+            candidate.estimate = await self.ages.cached(
+                TitleRef(media_type=media_type, tmdb_id=tmdb_id)
+            )
+        return candidate
 
     async def _rate(self, candidate: Candidate) -> None:
         title = candidate.title
@@ -508,7 +525,9 @@ class Toolbox:
         themes = clean_themes(themes)
         keywords = await self._keywords(themes)
 
-        async def run(keyword_ids: list[int]) -> tuple[list[Ranked], list[Candidate]]:
+        async def run(
+            keyword_ids: list[int],
+        ) -> tuple[list[Ranked], list[Candidate], list[Ranked]]:
             candidates = await self._pool(
                 kind,
                 regions,
@@ -523,15 +542,22 @@ class Toolbox:
             # OMDb's free key allows about 1,000 calls a day: only titles that pass the age and
             # availability rules are worth an IMDb lookup.
             unrated = profile.model_copy(update={"min_imdb_rating": None})
-            await asyncio.gather(*(self._rate(c) for c in candidates if evaluate(c, unrated)))
-            return shortlist(candidates, profile), candidates
+            # A title no country rated waits for its AI estimate: the page asks for it after the
+            # cards show (age_pending), and it joins them only if it fits.
+            waiting = [c for c in candidates if awaiting_age(c, profile)]
+            ready = [c for c in candidates if not awaiting_age(c, profile)]
+            eligible = [c for c in ready if evaluate(c, unrated)]
+            first_waiting = [c for c in waiting if evaluate(c, unrated)][: MAX_PENDING * 2]
+            await asyncio.gather(*(self._rate(c) for c in [*eligible, *first_waiting]))
+            pending = shortlist(first_waiting, profile, MAX_PENDING) if self.estimating else []
+            return shortlist(ready, profile), ready, pending
 
-        ranked, candidates = await run(list(keywords.values()))
+        ranked, candidates, pending = await run(list(keywords.values()))
         # A theme nothing fits (or TMDB has no keyword for) must not leave the family with an
         # empty page: the same search without it, flagged so the model can say so.
         unmatched = bool(themes) and not (keywords and ranked)
         if unmatched and keywords:
-            ranked, candidates = await run([])
+            ranked, candidates, pending = await run([])
         # Nothing to suggest is a dead end: show the closest titles, labelled with what they miss.
         missed = [] if ranked else near_misses(candidates, profile)
         never = set(tmdb_source.resolve_genres(barred, available))
@@ -546,8 +572,65 @@ class Toolbox:
             **({"themes_without_matches": themes} if unmatched else {}),
             "results": [_present(r, regions, locale) for r in ranked],
             "near_misses": [_present(r, regions, locale) for r in missed],
+            **({"age_pending": [_present(r, regions, locale) for r in pending]} if pending else {}),
             "attribution": "Metadata: TMDB. Streaming availability: JustWatch via TMDB.",
         }
+
+    @property
+    def estimating(self) -> bool:
+        return self.ages is not None and self.ages.enabled
+
+    async def estimate_ages(
+        self,
+        refs: list[TitleRef],
+        profile: FamilyProfile,
+        spend: Spend,
+        hidden: list[str] | None = None,
+        locale: str = "en",
+    ) -> tuple[dict[str, Any], list[Candidate]]:
+        """The cards of a search's "age_pending" titles that fit the family once Nido estimated
+        their age, and every candidate that has an estimate now (for the family's list).
+
+        The search already checked these titles against its filters, so only the rules that
+        keep a title away from a child count here: the age, the genres Nido never suggests, the
+        family's bans, and somewhere to watch it."""
+        regions = clean_regions(profile.regions) or clean_regions(list(self._settings.regions))
+        profile = profile.model_copy(
+            update={
+                "regions": regions,
+                "max_runtime_min": None,
+                "min_runtime_min": None,
+                "min_imdb_rating": None,
+            }
+        )
+        banned = set(hidden or [])
+        refs = list({r.key: r for r in refs if r.key not in banned}.values())[:MAX_PENDING]
+        at_once = asyncio.Semaphore(ESTIMATES_AT_ONCE)
+
+        async def one(ref: TitleRef) -> Candidate:
+            candidate = await self._candidate(ref.media_type, ref.tmdb_id, regions)
+            if self.ages is not None and awaiting_age(candidate, profile):
+                async with at_once:
+                    candidate.estimate = await self.ages.estimate(candidate.title, spend)
+            return candidate
+
+        found = await asyncio.gather(*(one(r) for r in refs), return_exceptions=True)
+        candidates = [c for c in found if isinstance(c, Candidate)]
+        barred = profile.youngest < ADULT_AGE
+        fits = [
+            c
+            for c in candidates
+            if not awaiting_age(c, profile)
+            and evaluate(c, profile)
+            and not (barred and never_suggested(c.title.genres))
+        ]
+        await asyncio.gather(*(self._rate(c) for c in fits))
+        ranked = [r for c in fits if (r := evaluate(c, profile)) is not None]
+        output = {
+            "regions": regions,
+            "results": [_present(r, regions, locale) for r in ranked],
+        }
+        return output, [c for c in candidates if c.estimate is not None]
 
     async def _pool(
         self,
@@ -605,7 +688,9 @@ class Toolbox:
                 if not set(c.title.genres) & set(excluded)
                 and (not all_genres or set(genres) <= set(c.title.genres))
             ]
-            eligible = sum(1 for c in candidates if evaluate(c, unrated))
+            eligible = sum(
+                1 for c in candidates if evaluate(c, unrated) and not awaiting_age(c, profile)
+            )
             if eligible >= ENOUGH_ELIGIBLE or all(len(p) < DISCOVER_PAGE_SIZE for p in pages):
                 break
         return candidates
@@ -701,6 +786,7 @@ class Toolbox:
         locale: str = "en",
         named_only: bool = False,
         page_media_type: str | None = None,
+        spend: Spend | None = None,
     ) -> dict[str, Any]:
         """look_up_title without the model: the movies and series TMDB finds for `name`, which
         it matches against original and translated titles and against parts of them. The ones
@@ -711,7 +797,9 @@ class Toolbox:
         Titles the family hid and titles not streaming in its regions never show, only their
         names ("hidden", "not_available"). `named_only` keeps only titles whose name, in one
         of its languages, has every word asked for: what the server uses to try a whole
-        question as a name."""
+        question as a name. With `spend`, matches no country rated get Nido's AI age estimate
+        first (at most LOOKUP_MISSES of them), so they land where the estimate puts them; the
+        estimate counts against what `spend` allows."""
         regions = clean_regions(regions) or clean_regions(list(self._settings.regions))
         profile = FamilyProfile(
             children_ages=children_ages,
@@ -768,6 +856,22 @@ class Toolbox:
         candidates = sorted(candidates, key=lambda c: name_closeness(name, c.title))
         if named_only:
             candidates = [c for c in candidates if name_closeness(name, c.title) < UNRELATED]
+        if spend is not None and self.ages is not None:
+            unrated = [
+                c
+                for c in candidates
+                if awaiting_age(c, profile)
+                and name_closeness(name, c.title) < UNRELATED
+                and assess(c, profile) is not None
+            ][:LOOKUP_MISSES]
+            at_once = asyncio.Semaphore(ESTIMATES_AT_ONCE)
+            ages = self.ages
+
+            async def guess(c: Candidate) -> None:
+                async with at_once:
+                    c.estimate = await ages.estimate(c.title, spend)
+
+            await asyncio.gather(*(guess(c) for c in unrated))
         other = MediaType(page_media_type) if page_media_type in set(MediaType) else None
         fits: list[dict[str, Any]] = []
         missing: list[dict[str, Any]] = []
@@ -825,6 +929,13 @@ class Toolbox:
                 if baseline and baseline.age > profile.youngest
                 else []
             )
+            if baseline is None and candidate.estimate is not None:
+                baseline = AgeBaseline(age=candidate.estimate.age, by_country={}, estimated=True)
+                if baseline.age > profile.youngest:
+                    misses = [
+                        f"Nido's AI estimates it at {baseline.age}+, and your youngest is "
+                        f"{profile.youngest}."
+                    ]
             ranked = Ranked(
                 candidate=candidate,
                 score=0.0,
@@ -906,10 +1017,16 @@ class Toolbox:
             title = candidate.title
             ref = TitleRef(media_type=media, tmdb_id=title.tmdb_id)
             baseline = age_baseline(candidate.classifications)
+            # A collection part no country rated goes by Nido's AI estimate, when it has one.
+            age = (
+                baseline.age
+                if baseline
+                else (candidate.estimate.age if candidate.estimate else None)
+            )
             ranked = assess(candidate, profile)
             if ref.key in banned:
                 fit = "hidden"
-            elif baseline is not None and baseline.age > profile.youngest:
+            elif age is not None and age > profile.youngest:
                 fit = "age"
             elif ranked is None:
                 fit = "unavailable"
@@ -929,7 +1046,7 @@ class Toolbox:
                     "year": title.year,
                     "poster_url": str(title.poster_url) if title.poster_url else None,
                     "fit": fit,
-                    "age": baseline.age if baseline else None,
+                    "age": age,
                     "current": title.tmdb_id == tmdb_id,
                     "included": bool(ranked and ranked.included),
                 }
@@ -1050,8 +1167,23 @@ def _present(ranked: Ranked, regions: list[str], locale: str = "en") -> dict[str
             if c.rating
             else None
         ),
-        "age_baseline": ranked.baseline.describe() if ranked.baseline else None,
+        "age_baseline": (
+            ranked.baseline.describe()
+            if ranked.baseline and not ranked.baseline.estimated
+            else None
+        ),
+        # The official median, or Nido's AI estimate when no country rated the title.
         "age_baseline_min": ranked.baseline.age if ranked.baseline else None,
+        "age_estimate": (
+            {
+                "age": c.estimate.age,
+                "categories": [str(x) for x in c.estimate.categories],
+                "model": c.estimate.model,
+                "estimated_at": c.estimate.estimated_at.isoformat(),
+            }
+            if c.estimate and ranked.baseline and ranked.baseline.estimated
+            else None
+        ),
         "official_classifications": [
             {"value": x.value, "issuer": x.issuer, "country": x.region, "source": x.source}
             for x in c.classifications

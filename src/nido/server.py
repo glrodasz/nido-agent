@@ -86,6 +86,7 @@ from nido.agent.tools import (
     GUARD_STATE_KEY,
     HIDDEN_STATE_KEY,
     LOCALE_STATE_KEY,
+    MAX_PENDING,
     PAGE_FILTERS_STATE_KEY,
     SEEN_STATE_KEY,
     Toolbox,
@@ -109,6 +110,7 @@ from nido.models import (
     ADULT_AGE,
     Ban,
     BanScope,
+    EstimatedTitle,
     FamilyProfile,
     FamilyRole,
     GuidanceCategory,
@@ -170,6 +172,13 @@ def tmdb_poster(url: HttpUrl | None) -> HttpUrl | None:
 
 
 Genres = Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=50)]
+
+
+class AgeEstimateRequest(BaseModel):
+    """The titles a search held back because no country rated them ("age_pending")."""
+
+    items: list[TitleRef] = Field(min_length=1, max_length=MAX_PENDING)
+    watching: list[int] | None = Field(default=None, max_length=MAX_CHILDREN)
 
 
 class SearchRequest(BaseModel):
@@ -290,6 +299,11 @@ def hidden_keys(marks: list[TitleMark], profile: FamilyProfile) -> list[str]:
     ]
 
 
+# Every list of cards an output may carry; "age_pending" holds the unrated titles the page asks
+# Nido to estimate after the cards show.
+CARD_FIELDS = ("results", "near_misses", "name_misses", "age_pending")
+
+
 def with_marks(
     output: dict[str, Any] | None, marks: list[TitleMark], profile: FamilyProfile | None
 ) -> dict[str, Any] | None:
@@ -306,10 +320,33 @@ def with_marks(
         **output,
         **{
             field: [{**item, "mark": mark_of(item)} for item in output.get(field) or []]
-            for field in ("results", "near_misses", "name_misses")
+            for field in CARD_FIELDS
             if field in output
         },
     }
+
+
+def estimated_from_cards(output: dict[str, Any] | None) -> list[EstimatedTitle]:
+    """The cards in a search's output whose age is Nido's AI estimate, for the family's list."""
+    now = datetime.now(UTC)
+    found: dict[str, EstimatedTitle] = {}
+    for field in ("results", "near_misses", "name_misses"):
+        for item in (output or {}).get(field) or []:
+            estimate = item.get("age_estimate")
+            if not estimate:
+                continue
+            item_ref = TitleRef(media_type=item["media_type"], tmdb_id=item["tmdb_id"])
+            found[item_ref.key] = EstimatedTitle(
+                title=item_ref,
+                name=item.get("title") or "",
+                year=item.get("year"),
+                poster_url=item.get("poster_url"),
+                age=estimate["age"],
+                categories=estimate.get("categories") or [],
+                estimated_at=estimate["estimated_at"],
+                noted_at=now,
+            )
+    return list(found.values())
 
 
 def normalize_profile(profile: FamilyProfile) -> FamilyProfile:
@@ -833,7 +870,12 @@ def create_app(
             raise HTTPException(502, message("source_down", locale)) from exc
 
     async def named_like(
-        question: str, profile: FamilyProfile, request: ChatRequest, hidden: list[str], locale: str
+        question: str,
+        profile: FamilyProfile,
+        request: ChatRequest,
+        hidden: list[str],
+        locale: str,
+        family: str,
     ) -> dict[str, Any] | None:
         """Titles named like the question, in any language, that fit the family; None when the
         sources fail (the model's own search still answers)."""
@@ -848,10 +890,38 @@ def create_app(
                 locale=locale,
                 named_only=True,
                 page_media_type=request.filters.media_type.value if request.filters else None,
+                # A match no country rated gets its AI age estimate, so it lands where it fits.
+                spend=await estimate_spend(family),
             )
         except (RuntimeError, httpx.HTTPError) as exc:
             log.warning("title search failed: %s", exc)
             return None
+
+    async def estimate_spend(family: str) -> Any:
+        """Counts one new AI age estimate against the family's daily share; owners on
+        NIDO_ALLOWED_EMAILS have none. The shared budget is counted in nido.age_estimate."""
+        owner = await store.get_member(family)
+        unlimited = bool(owner and owner.email and owner.email.lower() in settings.allowed_emails)
+
+        async def spend() -> bool:
+            limit = None if unlimited else settings.max_family_age_estimates_per_day
+            today = datetime.now(UTC).date()
+            return await store.take_quota(family, "age_estimates", today, limit) is not None
+
+        return spend
+
+    async def note_estimates(family: str, found: list[EstimatedTitle]) -> None:
+        """Adds titles Nido estimated an age for to the family's list; a store problem never
+        fails the search that found them."""
+        if not found:
+            return
+        try:
+            noted = {i.title.key for i in await store.list_estimated(family)}
+            await asyncio.gather(
+                *(store.put_estimated(family, i) for i in found if i.title.key not in noted)
+            )
+        except Exception as exc:
+            log.warning("could not note AI age estimates: %s", exc)
 
     @app.get("/api/health")
     async def health() -> dict[str, Any]:
@@ -994,6 +1064,7 @@ def create_app(
         quota = await take_quota(family, "search", locale)
         marks = await store.list_marks(family)
         found = with_marks(await find(profile, request, marks, locale), marks, profile) or {}
+        await note_estimates(family, estimated_from_cards(found))
         return {**(localize_output(found, locale) or {}), "quota": quota}
 
     @app.post("/api/chat", dependencies=[Depends(steady_pace)])
@@ -1044,7 +1115,9 @@ def create_app(
         # Runs beside the model's turn: a name finds its titles even when the model takes the
         # words for something else or looks among series for a movie.
         by_name = (
-            asyncio.create_task(named_like(request.message, profile, request, hidden, locale))
+            asyncio.create_task(
+                named_like(request.message, profile, request, hidden, locale, family)
+            )
             if profile and may_be_a_name(request.message)
             else None
         )
@@ -1140,6 +1213,7 @@ def create_app(
                 note = message("no_theme", locale)
             if outcome == "ok" and not text and not cards:
                 outcome = "no_answer"
+        await note_estimates(family, estimated_from_cards(cards))
         await log_turn(
             recorder.record(
                 log_id=log_id,
@@ -1344,9 +1418,11 @@ def create_app(
         profile = await require_profile(family)
         marks = await store.list_marks(family)
         key = TitleRef(media_type=media_type, tmdb_id=tmdb_id).key
-        known = {m.title.key for m in marks} | {
-            i.title.key for i in await store.list_watchlist(family)
-        }
+        known = (
+            {m.title.key for m in marks}
+            | {i.title.key for i in await store.list_watchlist(family)}
+            | {i.title.key for i in await store.list_estimated(family)}
+        )
         if key not in known:
             via_type, _, via_id = (via or "").partition(":")
             if not via or not await toolbox.is_related(via_type, int(via_id), key):
@@ -1426,6 +1502,70 @@ def create_app(
         except httpx.HTTPError as exc:
             log.warning("related titles failed: %s", exc)
             raise HTTPException(502, message("source_down", locale)) from exc
+
+    @app.post("/api/age-estimates", dependencies=[Depends(steady_pace)])
+    async def estimate_ages(
+        request: AgeEstimateRequest, family: Family, locale: PageLocale
+    ) -> dict[str, Any]:
+        """The cards of a search's unrated titles that fit once Nido estimated their age with
+        AI. The page asks right after the cards show, so the search never waits for the model.
+        Estimates already made cost nothing; new ones count against the family's daily share."""
+        profile = await require_profile(family)
+        ages = watching_ages(profile, request.watching)
+        if not getattr(toolbox, "estimating", False):
+            return {"results": []}
+        marks = await store.list_marks(family)
+        try:
+            output, estimated = await toolbox.estimate_ages(
+                request.items,
+                profile.model_copy(update={"children_ages": ages}),
+                await estimate_spend(family),
+                hidden=hidden_keys(marks, profile),
+                locale=locale,
+            )
+        except RuntimeError as exc:  # missing TMDB token
+            raise HTTPException(503, str(exc)) from exc
+        except httpx.HTTPError as exc:
+            log.warning("age estimates failed: %s", exc)
+            raise HTTPException(502, message("source_down", locale)) from exc
+        now = datetime.now(UTC)
+        await note_estimates(
+            family,
+            [
+                EstimatedTitle(
+                    title=TitleRef(media_type=c.title.media_type, tmdb_id=c.title.tmdb_id),
+                    name=c.title.text(locale)[0],
+                    year=c.title.year,
+                    poster_url=c.title.poster_url,
+                    age=c.estimate.age,
+                    categories=c.estimate.categories,
+                    estimated_at=c.estimate.estimated_at,
+                    noted_at=now,
+                )
+                for c in estimated
+                if c.estimate is not None
+            ],
+        )
+        found = with_marks(output, marks, profile) or {}
+        return {"results": (localize_output(found, locale) or {}).get("results") or []}
+
+    @app.get("/api/age-estimates")
+    async def list_estimates(family: Family) -> dict[str, Any]:
+        """The titles Nido gave an AI age estimate in this family's searches, newest first."""
+        items = await store.list_estimated(family)
+        return {"items": [i.model_dump(mode="json") for i in items]}
+
+    @app.delete("/api/age-estimates/{media_type}/{tmdb_id}")
+    async def delete_estimate(media_type: MediaType, tmdb_id: int, family: Family) -> dict:
+        """Deletes the estimate, for every family, so the next search makes it again."""
+        title_ref = TitleRef(media_type=media_type, tmdb_id=tmdb_id)
+        if title_ref.key not in {i.title.key for i in await store.list_estimated(family)}:
+            raise HTTPException(404, "not in the family's AI estimates")
+        ages = getattr(toolbox, "ages", None)
+        if ages is not None:
+            await ages.forget(title_ref)
+        await store.delete_estimated(family, title_ref.key)
+        return {"deleted": title_ref.key}
 
     @app.put("/api/titles/{media_type}/{tmdb_id}")
     async def put_mark(

@@ -118,6 +118,7 @@ const en = {
     anyOfThem: "Any of them",
     allOfThem: "All of them",
     searching: "Searching…",
+    estimating: "Checking titles with no official age rating with AI…",
     showPicks: "Show picks",
     picks: "Picks for your family",
     today: "Today's picks",
@@ -270,6 +271,10 @@ const en = {
     age: "Age",
     officialRatings: "Official ratings: {baseline}",
     noAgeRating: "No official age rating found.",
+    aiEstimate: "Nido's AI estimate: {age}+",
+    aiBecause: "Because of: {reasons}.",
+    aiHint:
+      "No country has rated this title, so Nido estimated an age with AI from its synopsis and genres ({date}). It is not an official rating. You can delete it in My list.",
     via: "({issuer}, via {source})",
     baselineHint:
       "The baseline is the median across countries, not advice for your child. Check the guidance below for what is in it.",
@@ -420,6 +425,13 @@ const en = {
     previous: "Previous",
     next: "Next",
     range: "{from}–{to} of {total}",
+  },
+  estimates: {
+    title: "AI age estimates",
+    body: "Titles no country has rated. Nido estimated their age with AI from the synopsis and genres, and only suggests them when that age fits your youngest.",
+    agePill: "AI: {age}+",
+    tooOld: "Not suggested",
+    delete: "Delete estimate",
   },
   seenList: {
     title: "Seen",
