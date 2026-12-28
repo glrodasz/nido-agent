@@ -1245,9 +1245,11 @@ def create_app(
         """A title sits in one list only: to watch (saved) until it is seen, then on repeat if
         the kids ask for it again; Seen alone is a mark, not a list. Data
         from before that rule is settled here on read: the watchlist's old "watched" flag becomes
-        the Seen mark, and a title the family has seen leaves the to-watch list."""
+        the Seen mark, and a title the family has seen or hidden leaves the to-watch list."""
         items = await store.list_watchlist(family)
         marks = {m.title.key: m for m in await store.list_marks(family)}
+        profile = await store.get_profile(family)
+        youngest = profile.youngest if profile else 0
         to_watch = []
         for item in items:
             mark = marks.get(item.title.key)
@@ -1264,7 +1266,7 @@ def create_app(
                 ).model_copy(update={"seen": True, "seen_at": item.added_at})
                 await store.put_mark(family, mark)
                 marks[item.title.key] = mark
-            if mark and mark.seen:
+            if mark and (mark.seen or (mark.ban and mark.ban.active(youngest))):
                 await store.delete_watchlist_item(family, item.title.key)
             else:
                 to_watch.append(item)
@@ -1296,15 +1298,17 @@ def create_app(
             added_at=existing.added_at if existing else datetime.now(UTC),
         )
         await store.put_watchlist_item(family, item)
-        # To watch means not seen yet: saving a seen title takes its Seen and On repeat back.
+        # To watch means not seen yet and not hidden: saving a seen title takes its Seen and On
+        # repeat back, and saving a hidden title lets Nido suggest it again.
         mark = await store.get_mark(family, ref.key)
-        if mark and mark.seen:
+        if mark and (mark.seen or mark.ban):
             mark = mark.model_copy(
                 update={
                     "seen": False,
                     "seen_at": None,
                     "rewatch": False,
                     "rewatch_at": None,
+                    "ban": None,
                     "updated_at": datetime.now(UTC),
                 }
             )
@@ -1506,8 +1510,8 @@ def create_app(
             await store.delete_mark(family, ref.key)
         else:
             await store.put_mark(family, mark)
-        if mark.seen:
-            # Seen it: it leaves the to-watch list.
+        if mark.seen or changes.get("ban"):
+            # Seen it, or hidden it until an age or for good: it leaves the to-watch list.
             await store.delete_watchlist_item(family, ref.key)
         return {"item": present_mark(mark, profile)}
 

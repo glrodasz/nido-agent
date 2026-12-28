@@ -603,6 +603,69 @@ def test_a_seen_title_leaves_to_watch_and_on_repeat_is_a_kind_of_seen():
     assert (mark["rewatch"], mark["seen"], mark["liked_child"]) == (False, False, True)
 
 
+def test_hiding_a_title_takes_it_off_to_watch_and_saving_it_lets_nido_suggest_it():
+    c, _ = client()
+    c.put("/api/profile", json=PROFILE)
+
+    def saved() -> list[int]:
+        return [i["title"]["tmdb_id"] for i in c.get("/api/watchlist").json()["items"]]
+
+    for tmdb_id in (1, 2, 3):
+        c.put(f"/api/watchlist/movie/{tmdb_id}", json={"name": f"Title {tmdb_id}"})
+    # Hidden until an age or for good: it leaves the to-watch list straight away.
+    put_mark(c, 1, ban={"scope": "age", "until_age": 8})
+    put_mark(c, 2, ban={"scope": "always"})
+    assert saved() == [3]
+    # Other marks leave it where it is.
+    put_mark(c, 3, liked_adults=True)
+    assert saved() == [3]
+    # Taking the ban back does not put it back to watch.
+    put_mark(c, 2, ban=None)
+    assert sorted(saved()) == [3]
+    # Saving a hidden title to watch takes the ban back, and keeps the other marks.
+    put_mark(c, 1, liked_child=True)
+    c.put("/api/watchlist/movie/1", json={"name": "Title 1"})
+    assert sorted(saved()) == [1, 3]
+    mark = {m["key"]: m for m in c.get("/api/titles").json()["items"]}["movie:1"]
+    assert (mark["ban"], mark["liked_child"]) == (None, True)
+
+
+def test_titles_hidden_while_saved_before_this_rule_leave_to_watch_on_read():
+    import asyncio
+    from datetime import UTC, datetime
+
+    from nido.models import Ban, TitleMark, TitleRef, WatchlistItem
+
+    store = MemoryStore()
+    c, _ = client(store=store)
+    c.put("/api/profile", json=PROFILE)
+    family = c.get("/api/family").json()["members"][0]["family_id"]
+    now = datetime.now(UTC)
+    youngest = min(PROFILE["children_ages"])
+    bans = {
+        1: Ban(scope="always", at=now),
+        2: Ban(scope="age", until_age=youngest + 1, at=now),  # still hidden
+        3: Ban(scope="age", until_age=youngest, at=now),  # lifted: the child is old enough
+    }
+
+    async def seed() -> None:
+        for tmdb_id in (1, 2, 3, 4):
+            ref = TitleRef(media_type="movie", tmdb_id=tmdb_id)
+            await store.put_watchlist_item(
+                family, WatchlistItem(title=ref, name=f"Title {tmdb_id}", added_at=now)
+            )
+            if tmdb_id in bans:
+                await store.put_mark(
+                    family,
+                    TitleMark(
+                        title=ref, name=f"Title {tmdb_id}", ban=bans[tmdb_id], updated_at=now
+                    ),
+                )
+
+    asyncio.run(seed())
+    assert sorted(i["title"]["tmdb_id"] for i in c.get("/api/watchlist").json()["items"]) == [3, 4]
+
+
 def test_lists_stored_before_the_one_list_rule_settle_on_read():
     import asyncio
     from datetime import UTC, datetime
