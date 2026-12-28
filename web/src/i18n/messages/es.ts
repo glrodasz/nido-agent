@@ -118,6 +118,7 @@ const es: Messages = {
     anyOfThem: "Alguno",
     allOfThem: "Todos",
     searching: "Buscando…",
+    estimating: "Revisando con IA los títulos sin clasificación oficial de edad…",
     showPicks: "Ver propuestas",
     picks: "Propuestas para tu familia",
     today: "Propuestas de hoy",
@@ -271,6 +272,10 @@ const es: Messages = {
     age: "Edad",
     officialRatings: "Clasificaciones oficiales: {baseline}",
     noAgeRating: "No se encontró una clasificación oficial de edad.",
+    aiEstimate: "Edad estimada con IA por Nido: {age}+",
+    aiBecause: "Por: {reasons}.",
+    aiHint:
+      "Ningún país clasificó este título, así que Nido estimó una edad con IA a partir de su sinopsis y sus géneros ({date}). No es una clasificación oficial. Puedes borrarla en Mi lista.",
     via: "({issuer}, vía {source})",
     baselineHint:
       "La referencia es la mediana entre países, no un consejo para tu hijo. Revisa las guías de abajo para saber qué contiene.",
@@ -421,6 +426,13 @@ const es: Messages = {
     previous: "Anteriores",
     next: "Siguientes",
     range: "{from}–{to} de {total}",
+  },
+  estimates: {
+    title: "Edades estimadas con IA",
+    body: "Títulos que ningún país clasificó. Nido estimó su edad con IA a partir de la sinopsis y los géneros, y solo los sugiere cuando esa edad encaja con el menor.",
+    agePill: "IA: {age}+",
+    tooOld: "No se sugiere",
+    delete: "Borrar estimación",
   },
   seenList: {
     title: "Vistas",

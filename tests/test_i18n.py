@@ -18,6 +18,8 @@ def test_request_locale(header: str | None, locale: str) -> None:
 RANKING_SENTENCES = [
     "No official age rating found in any reference country.",
     "Rated 7+, and your youngest is 4.",
+    "No official age rating: Nido's AI estimates it at 6+.",
+    "Nido's AI estimates it at 14+, and your youngest is 4.",
     "It is a movie, and your filters are set to series.",
     "It is a series, and your filters are set to movies.",
     "Official ratings put it at age 7+ (median of 9 countries: DE 6+, SE 7+).",

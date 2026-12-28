@@ -86,6 +86,20 @@ RULES: list[Rule] = [
         ),
     ),
     (
+        re.compile(r"No official age rating: Nido's AI estimates it at (\d+)\+\."),
+        _fixed(
+            "Sin clasificación oficial: la IA de Nido la estima para {0}+.",
+            "Sem classificação oficial: a IA do Nido estima {0}+.",
+        ),
+    ),
+    (
+        re.compile(r"Nido's AI estimates it at (\d+)\+, and your youngest is (\d+)\."),
+        _fixed(
+            "La IA de Nido la estima para {0}+, y el menor tiene {1}.",
+            "A IA do Nido estima {0}+, e o mais novo tem {1}.",
+        ),
+    ),
+    (
         re.compile(r"It is a movie, and your filters are set to series\."),
         _fixed(
             "Es una película, y tus filtros buscan series.",
@@ -233,7 +247,7 @@ def localize_output(output: dict[str, Any] | None, locale: str) -> dict[str, Any
         **output,
         **{
             field: [_localize_item(item, locale) for item in output.get(field) or []]
-            for field in ("results", "near_misses", "name_misses")
+            for field in ("results", "near_misses", "name_misses", "age_pending")
             if field in output
         },
         **({"attribution": MESSAGES["attribution"][locale]} if "attribution" in output else {}),

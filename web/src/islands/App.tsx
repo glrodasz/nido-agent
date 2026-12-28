@@ -15,6 +15,7 @@ import { currentTheme, setTheme, type Theme } from "../logic/theme";
 import FamilyMembers from "./FamilyMembers";
 import { FamilyTitlesContext, LanguagePrefsContext } from "./FamilyTitles";
 import Finder from "./Finder";
+import EstimatedAges from "./EstimatedAges";
 import HiddenTitles from "./HiddenTitles";
 import Icon from "./Icon";
 import Landing from "./Landing";
@@ -291,6 +292,7 @@ export default function App() {
         <Watchlist items={watchlist} {...lists} />
         <SeenTitles {...lists} />
         <HiddenTitles {...lists} />
+        <EstimatedAges {...lists} />
       </>
     );
   } else {

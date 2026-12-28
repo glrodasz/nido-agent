@@ -3,6 +3,7 @@ import { idToken } from "./auth";
 import type {
   AppConfig,
   ChatReply,
+  EstimatedTitle,
   QualityReport,
   RelatedKind,
   RelatedList,
@@ -132,6 +133,17 @@ export const api = {
       poster_url: t.poster_url,
       ...change,
     }).then((r) => r.item),
+  /** The cards of a search's unrated titles that fit once Nido estimated their age with AI. */
+  estimateAges: (items: TitleResult[], watching?: number[]) =>
+    call<{ results: TitleResult[] }>("POST", "/age-estimates", {
+      items: items.map((r) => ({ media_type: r.media_type, tmdb_id: r.tmdb_id })),
+      watching,
+    }).then((r) => r.results),
+  /** The titles Nido gave an AI age estimate in this family's searches, newest first. */
+  estimates: () => call<{ items: EstimatedTitle[] }>("GET", "/age-estimates").then((r) => r.items),
+  /** Deletes an estimate so the next search makes it again. */
+  forgetEstimate: (mediaType: MediaType, tmdbId: number) =>
+    call<{ deleted: string }>("DELETE", `/age-estimates/${mediaType}/${tmdbId}`),
   family: () => call<Family>("GET", "/family"),
   createInvite: () => call<{ token: string; expires_at: string }>("POST", "/family/invites"),
   acceptInvite: (token: string) =>

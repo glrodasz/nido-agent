@@ -11,7 +11,9 @@ import statistics
 from dataclasses import dataclass, field
 from datetime import date
 
+from nido.age_estimate import AgeEstimate
 from nido.models import (
+    ADULT_AGE,
     AccessType,
     Availability,
     Classification,
@@ -46,6 +48,8 @@ class Candidate:
     availability: list[Availability] = field(default_factory=list)
     rating: Rating | None = None
     guidance: list[GuidanceObservation] = field(default_factory=list)
+    # Nido's AI age estimate, only for a title no reference country has rated.
+    estimate: AgeEstimate | None = None
 
 
 @dataclass
@@ -67,6 +71,8 @@ class AgeBaseline:
     age: int
     # Country -> its strictest homologated age, the inputs of the median.
     by_country: dict[str, int]
+    # True when no country rated the title and the age is Nido's AI estimate.
+    estimated: bool = False
 
     def describe(self) -> str:
         countries = ", ".join(f"{c} {a}+" for c, a in sorted(self.by_country.items()))
@@ -83,6 +89,16 @@ def age_baseline(classifications: list[Classification]) -> AgeBaseline | None:
     if not by_country:
         return None
     return AgeBaseline(age=math.ceil(statistics.median(by_country.values())), by_country=by_country)
+
+
+def awaiting_age(candidate: Candidate, profile: FamilyProfile) -> bool:
+    """A title no country has rated and Nido has not estimated yet: searches for a family with
+    children hold it back until an estimate says it fits (nido.age_estimate)."""
+    return (
+        profile.youngest < ADULT_AGE
+        and candidate.estimate is None
+        and age_baseline(candidate.classifications) is None
+    )
 
 
 def weighted_quality(rating: Rating | None) -> float | None:
@@ -122,7 +138,17 @@ def assess(candidate: Candidate, profile: FamilyProfile) -> Ranked | None:
     misses: list[str] = []
 
     baseline = age_baseline(candidate.classifications)
-    if baseline is None:
+    estimate = candidate.estimate
+    if baseline is None and estimate is not None:
+        baseline = AgeBaseline(age=estimate.age, by_country={}, estimated=True)
+        if estimate.age > profile.youngest:
+            misses.append(
+                f"Nido's AI estimates it at {estimate.age}+, and your youngest is "
+                f"{profile.youngest}."
+            )
+        else:
+            cautions.append(f"No official age rating: Nido's AI estimates it at {estimate.age}+.")
+    elif baseline is None:
         cautions.append("No official age rating found in any reference country.")
     elif baseline.age > profile.youngest:
         misses.append(f"Rated {baseline.age}+, and your youngest is {profile.youngest}.")

@@ -5,6 +5,7 @@ import {
   formatVotes,
   isIncluded,
   posterHue,
+  seenDate,
   serviceBrand,
   serviceName,
   sortOffers,
@@ -13,7 +14,7 @@ import {
   yearSpan,
 } from "../logic/format";
 import type { ComponentChildren } from "preact";
-import type { MarkChange, Offer, TitleMark, TitleResult } from "../logic/types";
+import type { AgeEstimate, MarkChange, Offer, TitleMark, TitleResult } from "../logic/types";
 import Icon from "./Icon";
 import MediaViewer, { type Media } from "./MediaViewer";
 import RelatedTitles from "./RelatedTitles";
@@ -288,9 +289,12 @@ export default function TitleCard({
                 ))}
               </ul>
             )}
-            <p class="hint">
-              {t.card.baselineHint}
-            </p>
+            {result.age_estimate && <AiEstimate estimate={result.age_estimate} />}
+          {!result.age_estimate && (
+              <p class="hint">
+                {t.card.baselineHint}
+              </p>
+            )}
           </section>
 
           <WhereToWatch result={result} offers={sorted} services={services} showRegion={showRegion} />
@@ -437,6 +441,26 @@ function ServiceButton({
           })}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Nido's own age for a title no country rated: said to be an AI estimate, with what set it. */
+function AiEstimate({ estimate }: { estimate: AgeEstimate }) {
+  const reasons = estimate.categories
+    .map((c) => t.categories[c])
+    .filter(Boolean)
+    .map((c, i) => (i === 0 ? c : c.toLowerCase()));
+  return (
+    <div class="ai-estimate">
+      <p>
+        <span class="ai-badge">
+          <Icon name="bot" />
+          {fmt(t.card.aiEstimate, { age: estimate.age })}
+        </span>
+        {reasons.length > 0 && <span> {fmt(t.card.aiBecause, { reasons: reasons.join(", ") })}</span>}
+      </p>
+      <p class="hint">{fmt(t.card.aiHint, { date: seenDate(estimate.estimated_at) })}</p>
     </div>
   );
 }

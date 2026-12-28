@@ -97,6 +97,28 @@ export interface TitleResult {
   mark?: TitleMark | null;
   // The TMDB collection a movie belongs to (a film and its sequels); missing on older cards.
   collection_id?: number | null;
+  // Nido's AI age estimate, only when no country rated the title; age_baseline_min is its age.
+  age_estimate?: AgeEstimate | null;
+}
+
+export interface AgeEstimate {
+  age: number;
+  // Content categories behind the age (keys of t.categories, or "other").
+  categories: string[];
+  model: string;
+  estimated_at: string;
+}
+
+/** A title Nido gave an AI age estimate in the family's searches: a row of its list. */
+export interface EstimatedTitle {
+  title: { media_type: MediaType; tmdb_id: number };
+  name: string;
+  year: number | null;
+  poster_url: string | null;
+  age: number;
+  categories: string[];
+  estimated_at: string;
+  noted_at: string;
 }
 
 export type RelatedKind = "collection" | "similar";
@@ -139,6 +161,9 @@ export interface SearchResult {
   name_misses?: TitleResult[];
   /** True when the cards are matches for a title's name, closest first: never re-sorted. */
   by_name?: boolean;
+  /** Titles no country rated, held back until Nido estimates their age (api.estimateAges);
+   * the ones that fit join the cards. */
+  age_pending?: TitleResult[];
   attribution: string;
   // The family's searches today, on /api/search (today's picks are free and never carry it).
   quota?: Quota;

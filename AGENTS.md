@@ -21,6 +21,24 @@ The genres Nido offers (profile "Favourite genres" and the Find filters) live in
   movies-only). `tests/test_tmdb.py::test_every_offered_genre_resolves_for_its_media_type`
   checks this, so update it together with `GENRE_TYPES`.
 
+## Titles no country rated
+
+A title with no official age rating in any reference country is never suggested to a family
+with a child under 18 until Nido has an age for it.
+
+- `nido.age_estimate` asks Gemini for an age on Kijkwijzer's steps (0, 6, 9, 12, 14, 16, 18)
+  and the content categories behind it, from the title's genres and synopsis, against fixed
+  criteria in its prompt. The answer is a schema with no free text, the synopsis goes in as
+  data, and `GENRE_FLOORS` sets a lowest age in code. Keep it that way: a card never shows
+  words the model wrote.
+- Estimates are cached for every family (`ESTIMATE_TTL`) and new ones spend a family share and
+  a shared daily budget (`NIDO_MAX_FAMILY_AGE_ESTIMATES_PER_DAY`, `NIDO_MAX_AGE_ESTIMATES_PER_DAY`).
+- A search never waits for the model: unrated titles come back in `age_pending`, the page asks
+  `POST /api/age-estimates` once the cards show, and the ones that fit join them. A search by
+  name estimates its own matches and folds the ones too old into `name_misses`, like any other.
+- The card always says an age is Nido's AI estimate, never an official rating. The family's
+  estimates are listed in the Watchlist tab, where each one can be deleted to be made again.
+
 ## Search by name
 
 A title's name is part of the search, not only genres and themes.
@@ -73,9 +91,9 @@ shared classes named here instead of writing new look-alikes.
   off To watch as well, and showing it again does not put it back; saving a hidden title to
   watch lets Nido suggest it again. Seen is one mark on the card, and no list adds its own
   "watched" flag or button.
-- **After the two lists come two folded sections** (`details.fold-section`, closed until
-  pressed): Seen (`SeenTitles`), then the titles Nido won't suggest (`HiddenTitles`), which
-  closes the tab. Seen lists what the family watched and has in no other list (not On repeat,
+- **After the two lists come three folded sections** (`details.fold-section`, closed until
+  pressed): Seen (`SeenTitles`), the titles Nido won't suggest (`HiddenTitles`), then the AI age
+  estimates (`EstimatedAges`), which closes the tab. Seen lists what the family watched and has in no other list (not On repeat,
   not hidden or disliked), the last one marked first (`seen_at`, the mark's `updated_at` for
   older marks); its rows carry no action, the open card's Seen mark takes a title off.
 - **Every list of the Watchlist tab shows ten titles at a time** (`PagedList`,

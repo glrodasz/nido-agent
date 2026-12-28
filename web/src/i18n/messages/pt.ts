@@ -118,6 +118,7 @@ const pt: Messages = {
     anyOfThem: "Algum",
     allOfThem: "Todos",
     searching: "Buscando…",
+    estimating: "Verificando com IA os títulos sem classificação indicativa oficial…",
     showPicks: "Ver sugestões",
     picks: "Sugestões para a sua família",
     today: "Sugestões de hoje",
@@ -271,6 +272,10 @@ const pt: Messages = {
     age: "Idade",
     officialRatings: "Classificações oficiais: {baseline}",
     noAgeRating: "Nenhuma classificação indicativa oficial encontrada.",
+    aiEstimate: "Idade estimada com IA pelo Nido: {age}+",
+    aiBecause: "Por: {reasons}.",
+    aiHint:
+      "Nenhum país classificou este título, então o Nido estimou uma idade com IA a partir da sinopse e dos gêneros ({date}). Não é uma classificação oficial. Você pode apagá-la em Minha lista.",
     via: "({issuer}, via {source})",
     baselineHint:
       "A referência é a mediana entre países, não um conselho para o seu filho. Veja os guias abaixo para saber o que tem no título.",
@@ -421,6 +426,13 @@ const pt: Messages = {
     previous: "Anteriores",
     next: "Próximos",
     range: "{from}–{to} de {total}",
+  },
+  estimates: {
+    title: "Idades estimadas com IA",
+    body: "Títulos que nenhum país classificou. O Nido estimou a idade com IA a partir da sinopse e dos gêneros, e só os sugere quando essa idade combina com o mais novo.",
+    agePill: "IA: {age}+",
+    tooOld: "Não sugerido",
+    delete: "Apagar estimativa",
   },
   seenList: {
     title: "Vistos",

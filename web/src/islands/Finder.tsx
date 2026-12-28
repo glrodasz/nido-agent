@@ -174,6 +174,35 @@ export default function Finder({
   }, [profile]);
   const viewerAges = watchingAges(profile, watching);
   const [order, setOrder] = useState<Order>(loadOrder);
+  // True while Nido estimates the age of the titles no country rated (`age_pending`).
+  const [estimating, setEstimating] = useState(false);
+
+  // Titles no country rated wait for Nido's AI age estimate, asked for once the cards show so
+  // the search never waits on the model; the ones that fit join the cards.
+  useEffect(() => {
+    const pending = results?.age_pending ?? [];
+    if (!results || pending.length === 0) return;
+    let live = true;
+    setEstimating(true);
+    api
+      .estimateAges(pending, judgedFor === null ? undefined : [judgedFor])
+      .then((found) => {
+        if (!live) return;
+        setResults((current) => {
+          if (current !== results) return current;
+          const shown = new Set(current.results.map((r) => `${r.media_type}:${r.tmdb_id}`));
+          const fresh = found.filter((r) => !shown.has(`${r.media_type}:${r.tmdb_id}`));
+          return { ...current, results: [...current.results, ...fresh], age_pending: [] };
+        });
+      })
+      // An estimate that fails leaves those titles out, as before it was asked for.
+      .catch(() => live && setResults((current) => (current === results ? { ...current, age_pending: [] } : current)))
+      .finally(() => live && setEstimating(false));
+    return () => {
+      live = false;
+      setEstimating(false);
+    };
+  }, [results]);
 
   // Find opens on today's picks instead of an empty page; a new profile gets new picks.
   useEffect(() => {
@@ -734,7 +763,13 @@ export default function Finder({
             </div>
           )}
           {answer?.note && <p class="notice notice-warn">{answer.note}</p>}
-          {results.results.length === 0 && (
+          {estimating && (
+            <p class="results-for results-loading muted" role="status">
+              <Spinner />
+              {t.finder.estimating}
+            </p>
+          )}
+          {results.results.length === 0 && !estimating && (
             <p class="notice">
               {nearMisses.length > 0
                 ? t.finder.nearMissNotice

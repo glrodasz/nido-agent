@@ -122,6 +122,14 @@ class Settings:
     max_family_language_lookups_per_day: int = field(
         default_factory=lambda: _env_int("NIDO_MAX_FAMILY_LANGUAGE_LOOKUPS_PER_DAY", 10)
     )
+    # New AI age estimates for titles no country has rated (nido.age_estimate), for all families
+    # together and for one family. Cached estimates are free; only new ones count.
+    max_age_estimates_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_MAX_AGE_ESTIMATES_PER_DAY", 300)
+    )
+    max_family_age_estimates_per_day: int = field(
+        default_factory=lambda: _env_int("NIDO_MAX_FAMILY_AGE_ESTIMATES_PER_DAY", 60)
+    )
     # Built web app (web/dist) to serve at "/", for single-origin local runs. Firebase Hosting
     # serves it in production.
     web_dir: str | None = field(default_factory=lambda: os.getenv("NIDO_WEB_DIR"))
